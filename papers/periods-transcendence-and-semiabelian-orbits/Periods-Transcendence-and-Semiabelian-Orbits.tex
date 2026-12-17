@@ -1,0 +1,695 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1.0in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=Navy,citecolor=Navy,urlcolor=Accent]{hyperref}
+
+\definecolor{Navy}{HTML}{16324F}
+\definecolor{Accent}{HTML}{1E6091}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\A}{\mathbb{A}}
+\newcommand{\G}{\mathbb{G}}
+\newcommand{\Gm}{\mathbb{G}_m}
+\newcommand{\kb}{\overline{\Q}}
+\newcommand{\PP}{\mathcal{P}}
+\newcommand{\LL}{\mathcal{L}}
+\newcommand{\EE}{\mathcal{E}}
+\newcommand{\KK}{\mathcal{K}}
+\newcommand{\VV}{\mathcal{V}}
+\newcommand{\BB}{\mathcal{B}}
+\newcommand{\FF}{\mathcal{F}}
+\newcommand{\OO}{\mathcal{O}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\ZZ}{\textup{ZP}}
+\DeclareMathOperator{\td}{trdeg}
+\DeclareMathOperator{\Lie}{Lie}
+\DeclareMathOperator{\Span}{span}
+\DeclareMathOperator{\acl}{acl}
+\DeclareMathOperator{\rk}{rank}
+\DeclareMathOperator{\Loc}{Loc}
+\DeclareMathOperator{\MT}{MT}
+\DeclareMathOperator{\Gal}{Gal}
+\DeclareMathOperator{\Frac}{Frac}
+\DeclareMathOperator{\vol}{vol}
+\DeclareMathOperator{\ord}{ord}
+\DeclareMathOperator{\Hom}{Hom}
+\DeclareMathOperator{\GL}{GL}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\setlength{\emergencystretch}{2em}
+
+\title{\bfseries Period Algorithms, Relative Schanuel, Exact Gamma Degrees,\\MZV Weight Grading, and Effective Semiabelian Orbits}
+\author{Jason Gray\thanks{Assisted by OpenAI Astra and Anthropic Claude.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained unification of five arithmetic consequences of OpenAI's December~11, 2026 finite-precision period comparison theorem for path-geometric systems (\emph{Effective Zilber--Pink for mixed Shimura varieties}, Theorem~7.6), together with OpenAI's complex Schanuel and odd-zeta preprints. First, via an affine suspension with collapsing circles and uniform proof search, we construct a single Turing algorithm that decides absolute convergence of arbitrary Kontsevich--Zagier rational integrals, computes a Gr\"obner basis of the full ideal of algebraic relations over $\kb$, and outputs an effective simultaneous Diophantine measure $|P(a)| \ge \exp(-B^c)$. Second, combining fixed-point comparison with Kummer monodromy and Ax--Kirby differential transcendence, we prove Schanuel's inequality over the field $\PP$ of all ordinary periods, $\td_\PP \PP(z,e^z) \ge \dim_\Q(\Span_\Q(z)/\LL)$, proving $z,e^z \in \PP \iff z \in \LL$, the transcendence of $e$ over all ordinary periods ($e \notin \PP$), and the joint algebraic independence of $\{e, e^\pi, \log\pi, \pi^e\}$ over $\PP$. Third, descending through the torus of all CM types, we characterize exactly when a rational Gamma monomial $z = \pi^{q_0}\prod_j \Gamma(x_j)^{q_j}$ is an ordinary period in terms of its fractional-part profile $f(u) = q_0 + \sum_{x_j \notin \Z} q_j(1-\{ux_j\})$, prove $[F(\Gamma(a/b)):F] = b$ for every reduced fraction $a/b$ ($b \ge 2$) over $F = \Frac(\KK)$, and show $\prod_j \Gamma(x_j) \in \KK \iff \sum_j x_j \in \Z$. Fourth, using left and right Hodge cocharacter actions on the unipotent path comparison orbit, we prove Goncharov--Zagier direct weight grading $R = \bigoplus_{m\ge 0} R_m$ for multiple zeta values, the exact volume filtration $\VV_{d+1} \cap F_{\mathrm{MZV}} = \bigoplus_{m=0}^d R_m$, the exact minimum signed volume dimension $2j+2$ for every odd zeta value $\zeta(2j+1)$, and $1/\pi \notin \KK$. Fifth, using moving relative path torsors and small generic Hodge vectors on semiabelian varieties, we prove an effective small-witness Mordell--Lang theorem ($|a_i| \le B^C$) and deduce a deterministic polynomial-time algorithm for the complete zero set of any fixed-order rational linear recurrence (the fixed-order Skolem problem). Every core algebraic, number-theoretic, and combinatorial reduction across all five pillars is machine-checked in Lean~4.36.0 with Mathlib~v4.36.0 (\texttt{Lean/PeriodsTranscendenceAndOrbits.lean}) conditional on five typed hypothesis structures packaging our geometric, Hodge-theoretic, and comparison-orbit theorems, using only standard Lean axioms.
+\end{abstract}
+
+\tableofcontents
+
+% ==============================================================================
+\section{Introduction}
+% ==============================================================================
+
+\subsection{Main Results}
+
+Throughout this paper we write $k = \kb \subset \C$ for the field of algebraic numbers, $k_\R = k \cap \R$, and $\theta = 2\pi i$. An \emph{ordinary period} (in the sense of Kontsevich--Zagier \cite{KZ}) is a finite sum of absolutely convergent integrals
+\begin{equation}\label{eq:kz-raw}
+  \int_U f(x)\,dx_1 \cdots dx_n,
+\end{equation}
+where $U \subseteq \R^n$ is semialgebraic over $k_\R$ and $f \in k(x_1,\dots,x_n)$, allowing separate real and imaginary parts. We denote by $\KK \subset \C$ the ring of all ordinary periods, by $F = \Frac(\KK)$ its fraction field, and by $\PP = \acl_\C(F)$ its relative algebraic closure in $\C$. For each integer $d \ge 0$, let $\VV_{d+1} \subset \KK$ be the $k$-linear span of volumes of bounded semialgebraic subsets of $\R^{d+1}$ defined over $k_\R$. As proved in Lemma~\ref{lem:effective-hodge}, $\bigcup_{d\ge 0} \VV_{d+1} = \KK$; for $x \in \KK$, its \emph{minimum signed volume dimension} $\delta(x)$ is the least integer $d+1 \ge 1$ such that $x \in \VV_{d+1}$ (with $\delta(0) = 1$). Let
+\[
+  \LL = \{z \in \C : e^z \in k^\times\}
+\]
+be the $\Q$-vector space of logarithms of nonzero algebraic numbers (all of which lie in $\KK \subset \PP$ by integrating $du/u$).
+
+Our five main theorems resolve, under a single unified comparison framework, the uniform decision problem for periods, relative exponential transcendence over $\PP$, exact period degrees of rational Gamma values, exact weight grading and volume dimensions of multiple zeta values, and effective Mordell--Lang / polynomial-time fixed-order Skolem.
+
+\begin{theorem}[Uniform Period Decision and Effective Diophantine Measure]\label{thm:decision}
+Assume OpenAI's finite-precision comparison theorem in setting~R \cite[Theorem~7.6(i),(ii), Lemma~7.1, \S\S7.3, 10.1]{OpenAIZP2026}. There exists a single Turing algorithm, with no fixed dimension, rank, degree, number field, or geometric family, that:
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item decides absolute convergence of any rational integral presentation \eqref{eq:kz-raw};
+  \item given any finite tuple $a = (a_1,\dots,a_s)$ of convergent ordinary periods, computes a Gr\"obner basis over $k$ of the full vanishing prime ideal
+  \[
+    I(a) = \{P \in k[T_1,\dots,T_s] : P(a) = 0\};
+  \]
+  \item computes an effective integer exponent $c \ge 1$ such that for every integer $B \ge 2$ and every polynomial $P \in k[T_1,\dots,T_s]$ of total degree at most $B$, with coefficients in one number field of degree at most $B$ and absolute logarithmic heights at most $B$,
+  \begin{equation}\label{eq:dioph-measure}
+    P(a) = 0 \qquad\text{or}\qquad |P(a)| \ge \exp(-B^c).
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Relative Schanuel over $\PP$ and Transcendence of $e$]\label{thm:rel-schanuel}
+Assume \cite[Theorem~7.6(ii), Lemma~6.1, \S\S6.2, 10.1]{OpenAIZP2026}. For every finite complex tuple $z = (z_1,\dots,z_n) \in \C^n$, let $r(z)$ denote the $\Q$-dimension of $\Span_\Q(z_1,\dots,z_n)$ modulo $\LL$. Then:
+\begin{equation}\label{eq:rel-schanuel}
+  \td_\PP \PP(z, e^z) \ge r(z),
+\end{equation}
+and the $n$ K\"ahler differentials $\omega(z_j) = dz_j - e^{-z_j}d(e^{z_j})$ in $\Omega_{\C/\PP}$ have complex rank exactly $r(z)$. In particular:
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item For every $z \in \C$, $z, e^z \in \PP \iff z \in \LL$.
+  \item Euler's number $e$ is transcendental over $\PP$, and in particular $e \notin \PP$ (hence $e \notin \KK$).
+  \item Assuming OpenAI's complex Schanuel theorem \cite[Theorem~1.1]{OpenAISchanuel2026}, the four numbers $e, e^\pi, \log\pi, \pi^e$ are jointly algebraically independent over $\PP$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Gamma Period Criterion and Exact Degree {$[F(\Gamma(a/b)):F]=b$}]\label{thm:gamma}
+Assume \cite[Theorem~7.6(i),(ii), \S\S6.2, 10.1]{OpenAIZP2026}. Let $x_1,\dots,x_s \in \Q_{>0}$ and $q_0, q_1,\dots,q_s \in \Q$, and set $z = \pi^{q_0}\prod_{j=1}^s \Gamma(x_j)^{q_j}$ (with any branch choices). Choose a common multiple $N \ge 4$ of $4$ and the denominators of all $x_j$, and define the rational profile on $G = (\Z/N\Z)^\times$ by
+\begin{equation}\label{eq:gamma-profile}
+  f(u) = q_0 + \sum_{j :\, x_j \notin \Z} q_j\big(1 - \{u x_j\}\big), \qquad u \in (\Z/N\Z)^\times,
+\end{equation}
+where $\{r\} = r - \lfloor r \rfloor \in [0,1)$ is the fractional part. Then:
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item $z \in \KK \iff f(u) \in \Z_{\ge 0}$ for every $u \in G$; when this holds, its exact minimum signed volume dimension is $\delta(z) = 1 + \max_{u \in G} f(u)$.
+  \item The exact field degree of $z$ over $F = \Frac(\KK)$ is
+  \begin{equation}\label{eq:gamma-degree}
+    [F(z) : F] = \min\{m \in \Z_{>0} : m f \in \Z^G\},
+  \end{equation}
+  and for any finite list $z_1,\dots,z_r$ (with common $N$), $\Gal(F(z_1,\dots,z_r)/F)$ is canonically Pontryagin dual to the finite subgroup of $\Q^G/\Z^G$ generated by $f_1,\dots,f_r \bmod \Z^G$.
+  \item For every reduced positive fraction $a/b$ with $b \ge 2$ and $\gcd(a,b) = 1$, $\Gamma(a/b) \notin \KK$, $[F(\Gamma(a/b)):F] = b$, and $\Gamma(a/b)^b \in \KK$ has exact volume dimension $\delta(\Gamma(a/b)^b) = b$. In particular, $\sqrt{\pi} = \Gamma(1/2)$ has degree~$2$, $\Gamma(1/3)$ has degree~$3$, and $\Gamma(1/4)$ has degree~$4$ over $F$.
+  \item For $x_1,\dots,x_s \in \Q_{>0}$, $\prod_{j=1}^s \Gamma(x_j) \in \KK \iff \sum_{j=1}^s x_j \in \Z$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Goncharov--Zagier MZV Direct Weight Grading and Volume Dimension]\label{thm:mzv}
+Assume \cite[Theorem~7.6(i),(ii), \S\S6.2, 10.1, Theorem~10.4]{OpenAIZP2026} and \cite[Sections~2--3, 5]{OpenAIOddZeta2026}. Let $R \subset \C$ be the $k$-algebra generated by $\theta = 2\pi i$ (weight~$1$) and all multiple zeta values $\zeta(n_1,\dots,n_s) = \sum_{0<m_1<\cdots<m_s} m_1^{-n_1}\cdots m_s^{-n_s}$ ($n_i \ge 1$, $n_s \ge 2$, weight $n_1+\cdots+n_s$), let $R_m$ be the $k$-span of weight-$m$ monomials, and let $F_{\mathrm{MZV}} = \acl_\C(\Frac R)$. Then:
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item The weight decomposition $R = \bigoplus_{m\ge 0} R_m$ is strictly direct.
+  \item For every integer $d \ge 0$,
+  \begin{equation}\label{eq:mzv-filt}
+    F_{\mathrm{MZV}} \cap \VV_{d+1} = \bigoplus_{m=0}^d R_m,
+    \qquad
+    F_{\mathrm{MZV}} \cap \acl_\C(\VV_{d+1}) = \acl_\C\!\left(\bigcup_{m=0}^d R_m\right),
+  \end{equation}
+  with the two fields in the second identity linearly disjoint over their intersection. In particular, $F_{\mathrm{MZV}} \cap \KK = R$, so $1/\pi \notin \KK$ and $\sqrt{\pi} \notin \KK$.
+  \item Every nonzero pure weight-$w$ element of $R_w$ has exact minimum signed volume dimension $w + 1$. In particular, for every $j \ge 1$, the odd zeta value $\zeta(2j+1)$ has exact minimum signed volume dimension $2j+2$ (and requires $2j+2$ dimensions even when arbitrary algebraic field operations on volumes are permitted), and $\pi^s$ ($s \ge 1$) has exact volume dimension $s + 1$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Effective Mordell--Lang and Polynomial-Time Fixed-Order Skolem]\label{thm:mordell-skolem}
+Assume \cite[Theorem~7.6(i),(ii)]{OpenAIZP2026}.
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item \textbf{(Effective Small-Witness Mordell--Lang.)} Fix a semiabelian variety $G/k$ (with fixed projective compactification) and a rank $h \ge 0$. Let $\gamma_1,\dots,\gamma_h \in G(k)$, $\Gamma = \sum_{i=1}^h \Z\gamma_i$, $\Gamma^{\mathrm{div}}$ its division group, and $V \subseteq G$ a closed subvariety. Let $B \ge 2$ bound the number and degrees of the defining equations of $V$ (keeping equation degrees bounded by a fixed constant if $G$ is nonsplit), the logarithmic heights of their coefficients and of $\gamma_1,\dots,\gamma_h$, and the degree over $\Q$ of a common field of definition. Then there is a constant $C \ge 1$ depending only on the fixed ambient data such that every maximal coset $P + H \subseteq V$ meeting $\Gamma$ contains a witness $\sum_{i=1}^h [a_i]\gamma_i$ with $|a_i| \le B^C$, and every maximal coset meeting $\Gamma^{\mathrm{div}}$ contains a witness $Q$ with $[N]Q = \sum_{i=1}^h [a_i]\gamma_i$ and $1 \le N \le B^C$, $|a_i| \le B^C$.
+  \item \textbf{(Polynomial-Time Fixed-Order Skolem.)} For each fixed order $D \ge 1$, there exists a deterministic polynomial-bit-time algorithm that computes the complete zero set $\{n \in \N : u_n = 0\}$ of any rational linear recurrence $(u_n)_{n\ge 0}$ of order $D$, output as an explicit finite list of isolated indices (in binary) together with finitely many infinite arithmetic progressions. When all nonzero characteristic roots are simple, every isolated zero beyond $D$ satisfies the explicit polynomial index bound $n \le B^{C'}$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{The Unifying Comparison Mechanism}
+
+All five theorems flow from a single geometric principle in OpenAI's December~11, 2026 preprint \cite{OpenAIZP2026}: on any path-geometric (PG) variation of mixed Hodge structure with unit anchor (Definition~6.7 of \cite{OpenAIZP2026}), Theorem~7.6(i),(ii) asserts that in a countably saturated enlargement (setting~U, or recursively in setting~R), every moderate comparison graph point $p = (x, c(x), w)$ has a negligibly close gap representative $q$ whose low algebraic locus $Y$ projects submersively onto the Lie algebra $\Lie(M_X)_\C$ of the generic Mumford--Tate group $M_X$ on the base low locus $X$, while the generic Hodge vectors of $M_X$ admit small rational bases.
+
+Specializing this single principle yields five distinct structural engines:
+\begin{itemize}[leftmargin=1.8em, itemsep=2pt]
+  \item \textbf{On a point (Sections~2, 4, 5):} the comparison locus $\Loc_k(\sigma)$ coincides with the full Mumford--Tate orbit $M_\C \sigma$ (Proposition~\ref{prop:fixed-orbit}), identifying numerical period identities with functional identities on $M_\C \sigma$ and yielding effective Diophantine gap bounds by two choices of infinite scale.
+  \item \textbf{On a Kummer base (Section~3):} topological monodromy about boundary divisors supplies $n$ independent unipotent translation directions in $\Lie(M_X)_\C$ acting trivially on every constant period block, forcing $\td_\PP \PP(z, e^z) \ge r(z)$ at isolated solutions and, via Ax--Kirby, everywhere.
+  \item \textbf{On CM and unipotent path torsors (Sections~4--5):} enlarging a full CM-type torus $T_E$ or a punctured-line unipotent path group $M$ by an arbitrary extra system $V$ has \emph{connected} kernel, giving faithful flatness and geometrically integral fibers. The effective Hodge range $[0,d]$ of $\VV_{d+1}$ then descends directly to nonnegativity of CM profiles $f(u) \in \Z_{\ge 0}$ and to polynomial degree $\le d$ under the left and right Tate/Hodge torus actions.
+  \item \textbf{On moving semiabelian path torsors (Section~6):} monodromy of the moving endpoint forces the exact low locus $Z$ of a logarithmic relation to be a coset $P + J$, where small generic Hodge vectors produce an integral witness of polynomial absolute value $|a_i| \le B^C$; freezing the polynomial coefficients of a linear recurrence and applying Vandermonde cancellation turns this witness bound into a deterministic polynomial-time Skolem decision procedure.
+\end{itemize}
+
+% ==============================================================================
+\section{Affine Suspension, Comparison Orbits, and Uniform Period Decision}
+\label{sec:decision}
+% ==============================================================================
+
+\subsection{Compact Cycles on Affine Suspensions}
+
+\begin{lemma}[Affine Suspension with Collapsing Circles]\label{lem:susp}
+Each convergent Kontsevich--Zagier integral \eqref{eq:kz-raw} equals
+\begin{equation}\label{eq:top-form}
+  \theta^{-b}\int_T \eta
+\end{equation}
+for a smooth affine variety $Y/k$ of dimension $r = n + b$ ($b \ge 0$), a regular algebraic top form $\eta \in \Omega^r(Y)$, and a compact semialgebraic $r$-cycle $T$ on $Y(\C)$ with integral coefficients and data over $k_\R$. Absolute convergence of \eqref{eq:kz-raw} is decidable, and convergent values are uniformly computable as complex numbers to any prescribed absolute error $\epsilon > 0$.
+\end{lemma}
+\begin{proof}
+Treat the real and imaginary parts of $f$ on a single resolution, taking the union of polar loci and combining the resulting regular forms at the end; we describe the argument for a nonzero real part. Discard the measure-zero locus where any nonzero polynomial in the Boolean description of $U$, or the numerator or denominator of $f$, vanishes; the remaining set is open. By embedded resolution of singularities in characteristic zero \cite{Hironaka1964}, resolve the union of these hypersurfaces and the hyperplane at infinity in $\mathbb{P}^n$ over $k_\R$ by a projective birational morphism $Z \to \mathbb{P}^n$ from a smooth projective $Z/k_\R$ that is an isomorphism off that union and whose reduced total transform $D$ has strict normal crossings over $k_\R$.
+
+Let $V \subset Z(\R)$ be the lifted open part, $K = \overline{V} \subset Z(\R)$ its compact real closure, and $\omega$ the pullback of $f\,dx_1\wedge\cdots\wedge dx_n$. At every point of $K$, local real smooth coordinates $z_1,\dots,z_n$ put the crossing components of $D$ on coordinate hyperplanes and write $\omega = (\text{unit})\cdot \prod_{j=1}^h z_j^{m_j}\,dz_1\wedge\cdots\wedge dz_n$. On a small coordinate box, $V$ is a nonempty union of open orthants since every defining polynomial has constant sign on each orthant. Consequently, if any $m_j < 0$ at a point of $K$ the absolute integral diverges, whereas if no polar component meets $K$ then $\omega$ is regular on the compact set $K$ and the integral converges absolutely.
+
+Both the resolution (with inverse and normal-crossing charts) and pole orders are verified by finite algebraic tests; intersection of $K$ with the polar locus is decided by real-closed-field quantifier elimination. In the convergent case, compactness yields a finite cover of $K$ by real algebraic coordinate patches with bounded semialgebraic densities whose discontinuity sets have dimension $< n$; upper and lower grid sums with real-elimination cell bounds converge to the value to any prescribed absolute error $\epsilon > 0$.
+
+Choose an affine open $Z_0 \subset Z$ containing $K$ and avoiding the polar locus of $\omega$ (e.g., inside the nonvanishing locus of $\sum_i X_i^2 \neq 0$ in the ambient $\mathbb{P}^M$, which has no real points and ensures $Z_0$ is affine even when the polar locus is empty, intersected with the nonvanishing locus of the sum of squares of equal-degree homogeneous equations over $k_\R$ cutting out the polar locus). Let $D_1,\dots,D_b$ be the remaining boundary components on $Z_0$ with canonical sections $f_i \in H^0(Z_0, \OO(D_i))$. Following \cite[eq.~(6.3)]{OpenAIZP2026}, form the smooth affine suspension $Y$ of dimension $r = n + b$ over $Z_0$ defined by
+\[
+  u_i v_i = f_i, \qquad u_i \in \A^1,\quad v_i \in \OO(D_i) \quad (1 \le i \le b).
+\]
+With $\pi : Y \to Z_0$ the projection, the top form $\eta = \pi^*\omega \wedge \frac{du_1}{u_1} \wedge \cdots \wedge \frac{du_b}{u_b}$ extends regularly across $u_i = 0$ because $df_i = v_i\,du_i + u_i\,dv_i$ satisfies $df_i \wedge \frac{du_i}{u_i} = dv_i \wedge du_i$ simultaneously at crossings. Equip each line bundle $\OO(D_i)$ with a semialgebraic Hermitian norm $\|\cdot\|$ over $k_\R$. Over $V$, take the product of circles $|u_i| = \|v_i\|$ (oriented by increasing $\arg u_i$, so $|u_i|^2 = \|f_i\|$) and let $T \subset Y(\C)$ be its compact closure. Over $K \setminus V$, at least one $f_i$ vanishes so the corresponding circle collapses to $(0,0)$, giving real dimension at most $(n-1)+(b-1) = r-2$. Taking a compatible semialgebraic $C^1$ triangulation \cite{OhmotoShiota2017} (descended to $k_\R$ by real-closed-field transfer), every codimension-one face lies in the oriented smooth part and cancels, making $T$ an integral $r$-cycle. Integrating first around the $b$ circles gives $\int_T \eta = \theta^b \int_V \omega$, proving \eqref{eq:top-form}.
+\end{proof}
+
+\subsection{Fixed-Point Comparison Orbits and Scale-Free Gaps}
+
+We work in setting~U (a countably saturated enlargement of mathematics) or setting~R (a countably saturated model of a single finite first-order theory of true sentences of set theory) of \cite[\S\S7.1--7.6]{OpenAIZP2026}. At an infinite scale $u$ with precision exponent $g = 0$, internal algebraic data in bounded ambient dimension are \emph{low} if their list length, polynomial degrees, common number-field degree, and absolute logarithmic heights are bounded by $u^{o(1)}$ (i.e., $\le u^\epsilon$ for every standard $\epsilon > 0$). A number $z$ is \emph{moderate} if $\log^+|z| \le u^{o(1)}$, and \emph{negligible} if $z = 0$ or $z^{-1}$ is not moderate. A tuple has \emph{gap} if every low polynomial taking a negligible value on it vanishes there.
+
+For any path-geometric (PG) system $V$ over a point with unit anchor \cite[Definition~6.7]{OpenAIZP2026} (which includes $H^r(Y)(i)$ for smooth affine $r$-folds $Y/k$, finite direct sums, subquotients, and tensor products; we always include the Tate line $\Q(-1)$ with entry $\theta$), let $\sigma = c^{-1}$ be the de Rham to Betti comparison matrix in algebraic de Rham and rational Betti bases, and let $M = \MT(V_B)$ be the Betti Mumford--Tate group.
+
+\begin{proposition}[Fixed-Point Comparison Orbit and Scale-Free Gap]\label{prop:fixed-orbit}
+Assume \cite[Theorem~7.6(i),(ii), \S10.1]{OpenAIZP2026}. For any standard valid input to Theorem~\ref{thm:decision} (or any finite direct sum of constant PG systems including Tate), in every model of setting~R (and in setting~U):
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item The comparison tuple $c$ (frames and inverses) and the period tuple $a$ (expressed by standard polynomials in $c$ over $k$) are moderate and have gap at every positive infinite scale $u$.
+  \item The algebraic locus $\Loc_k(\sigma)$ over $k$ inside invertible matrices is the exact Mumford--Tate orbit
+  \begin{equation}\label{eq:fixed-orbit}
+    \Loc_k(\sigma) = M_\C \sigma, \qquad M = \MT(V_B).
+  \end{equation}
+  In particular, the algebraic loci of $c$ and $a$ admit defining equations of standard bounded complexity.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+For a standard convergent integral tuple, take the finite smooth affine suspensions $(Y,\eta,T)$ of Lemma~\ref{lem:susp} in ordinary mathematics and form the joint constant PG system $H^r(Y) \oplus \Q(-1)$ on a point. Its finite algebraic, semialgebraic, smooth compactification, logarithmic de Rham, Betti triangulation, and level-four data satisfy the standard-data criteria of \cite[\S7.3, Proposition~10.1, Lemma~10.2, Proposition~10.9]{OpenAIZP2026} inside every model of the enlarged finite theory. By \cite[Lemma~10.3]{OpenAIZP2026}, $c$ and $c^{-1}$ are bounded by standard constants (no boundary growth over a point).
+
+At any positive infinite scale $u$, \cite[Theorem~7.6(ii)]{OpenAIZP2026} yields a gap representative on the comparison graph over a point with the same residue as $c$; since the graph is a singleton, that representative is $c$ itself. Substituting the standard polynomials expressing $a$ in $c$ preserves low equations, so $a$ also has gap at every scale $u$.
+
+To prove \eqref{eq:fixed-orbit} without a priori complexity bounds, let $D = \Loc_k(c)$ be the internal algebraic locus of $c$ over internal algebraic numbers, cut out by some finite list of equations of complexity $\le H$. Choose an infinite scale $u = (2+H)^J$ ($J$ infinite) so large that this defining list is low. Then $D$ equals the exact low locus (and residue low locus by gap) of $c$. Since the connection on a point has no base term, the submersion theorem \cite[Theorem~7.6(ii)]{OpenAIZP2026} gives $c^{-1} T_c D = \Lie(M)_\C$, and $c$ is smooth on $D$, whence $\dim D = \dim M$. Because $cM$ is defined over internal algebraic numbers (via the rational Hodge tensors defining $M$) and irreducible ($M$ is connected) with $D \subseteq cM$, we obtain $D = cM$ (equivalently $\Loc_k(\sigma) = M_\C \sigma$ for $\sigma = c^{-1}$).
+
+Since $D = cM$ is independent of the scale, \cite[Theorem~7.6(i)]{OpenAIZP2026} makes $D$ (and hence the Zariski image closure $\Loc_k(a)$) low at \emph{every} positive infinite scale $u$. If the least internal complexity $H_0 \ge 2$ of defining equations for $\Loc_k(a)$ were infinite, taking $u = H_0$ would produce defining equations of complexity $\le H_0^{1/2} < H_0$, a contradiction. Thus $H_0$ is standard.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:decision}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:decision}]
+After deciding absolute convergence via Lemma~\ref{lem:susp}, encode the valid integral input as an integer $b$. Apply the recursive proof search of \cite[Lemma~7.1]{OpenAIZP2026} to the fixed finite theory (enlarged once by the finitely many uniform algebraic/semialgebraic integration and cohomology comparison statements of Lemma~\ref{lem:susp} and Proposition~\ref{prop:fixed-orbit}). For witness data $z = (a, B, P)$ asserting that $a$ is the integral value tuple and $P$ meets the budget $B \ge 2$, let $\Phi(b, z, n)$ be the monotone conjunction:
+\begin{enumerate}[label=\textup{(\arabic*)}, leftmargin=2.2em, itemsep=1pt]
+  \item $\Loc_k(a)$ is cut out set-theoretically by equations of complexity at most $n$;
+  \item $P(a) = 0$ or $|P(a)| \ge \exp(-B^n)$.
+\end{enumerate}
+In every countably saturated model of the finite theory, (1) holds for a standard $n$ by Proposition~\ref{prop:fixed-orbit}(ii). If (2) failed for every standard $n$ with $P(a) \neq 0$, countable saturation would give an infinite integer $J$ with $0 < |P(a)| < \exp(-B^J)$. At scale $u = B^{\sqrt{J}}$, $P$ is low (bounded number of variables $s$ is standard) while $-\log|P(a)| > B^J = u^{\sqrt{J}}$ makes $P(a)$ negligible, contradicting gap in Proposition~\ref{prop:fixed-orbit}(i). By completeness and compactness (\cite[Lemma~7.1]{OpenAIZP2026}), enumerating proofs from the fixed finite theory terminates with a standard integer $n \ge 1$ proving $\forall z\,(\mathrm{admissible}(b,z) \Rightarrow \Phi(b,z,n))$. Setting $c = n$ proves \eqref{eq:dioph-measure}.
+
+Now fix any polynomial $P \in k[T_1,\dots,T_s]$ and compute a budget $B \ge 2$ for it. Set $\delta = \exp(-B^c) > 0$, and use Lemma~\ref{lem:susp} to compute a complex approximation $v$ with $|P(a) - v| < \delta/4$. By \eqref{eq:dioph-measure} and the triangle inequality (formalized in \texttt{effective\_diophantine\_zero\_test}),
+\begin{equation}\label{eq:zero-test}
+  P(a) = 0 \quad\Longleftrightarrow\quad |v| < \frac{\delta}{2}.
+\end{equation}
+Thus membership $P \in I(a)$ is decidable. Finally, every algebraic number of degree $\le n$ and logarithmic height $\le n$ has primitive minimal polynomial in $\Z[X]$ with coefficients bounded by $2^n e^{n^2}$. Enumerating the explicit finite superset $\mathrm{Cand}$ of all polynomials in $k[T_1,\dots,T_s]$ of complexity $\le n$ and filtering by \eqref{eq:zero-test} yields $S = \{P \in \mathrm{Cand} : P(a) = 0\}$ (formalized in \texttt{period\_ideal\_exact\_recovery}). By (1) and Hilbert's Nullstellensatz, $\sqrt{(S)} = I(a)$. Let $K \subset k$ be the finite number field generated by the coefficients of the polynomials in $S$; since $\operatorname{char}(K) = 0$, the radical of the ideal generated by $S$ over $K$ coincides with its radical over $k = \kb$ (i.e., $\sqrt{S\cdot K[T_1,\dots,T_s]}\cdot k[T_1,\dots,T_s] = \sqrt{S\cdot k[T_1,\dots,T_s]} = I(a)$). Computing this radical and a Gr\"obner basis over $K$ (which remains a Gr\"obner basis over $k$) completes the algorithm.
+\end{proof}
+
+\begin{corollary}[Decidable Equality, Order, and Relative Field Degrees]\label{cor:decision-obs}
+For any finite tuple $a = (a_1,\dots,a_s)$ of ordinary periods, equality, real order, algebraicity, algebraic independence, and the exact relative degree $[k(Z, T) : k(Z)]$ for any subset $Z \subset \{a_1,\dots,a_s\}$ and target $T \in \{a_1,\dots,a_s\}$ are decidable.
+\end{corollary}
+\begin{proof}
+Distinct entries $a_i \neq a_j$ satisfy $|a_i - a_j| \ge \exp(-B^c)$ by \eqref{eq:dioph-measure} applied to $T_i - T_j$, deciding equality and real order. Eliminating all variables outside $Z \cup \{T\}$ from the Gr\"obner basis of $I(a)$ yields the minimal polynomial of $T$ over $k(Z)$ (or $0$ if $T$ is transcendental over $k(Z)$).
+\end{proof}
+
+% ==============================================================================
+\section{Relative Schanuel over \texorpdfstring{$\PP$}{P} and Transcendence of \texorpdfstring{$e$}{e}}
+\label{sec:rel-schanuel}
+% ==============================================================================
+
+\subsection{Constant Period Blocks and Kummer Monodromy}
+
+\begin{lemma}[Constant PG Realization of Period Constants]\label{lem:constants}
+Given finitely many elements of $\PP$, there is a constant PG system (including a Tate line) with comparison tuple $a$ such that every given element is algebraic over $k(a)$, and conversely every entry of $a$ belongs to $\PP$.
+\end{lemma}
+\begin{proof}
+Every ordinary period is a relative pairing on $H^m(Z,D)$ for a smooth quasi-projective $Z/k$ and simple normal crossings divisor $D = \bigcup_{i=1}^b D_i$ \cite[\S4.1]{KZ} (see also Lemma~\ref{lem:susp}). Form the suspension $B \to Z$ defined by $u_i v_i = f_i$ ($u_i \in \A^1$, $v_i \in \OO_Z(D_i)$), let $B_D = \pi^{-1}(D)$ and $B^\circ = \{ \prod u_i \neq 0 \}$, and denote by $(\cdot)_*$ the joint kernel of the cohomological idempotents resetting $(u_i,v_i) \mapsto (1, f_i)$. Local scaling retracts degenerating factors on $D$ and K\"unneth on $B^\circ = Z \times \Gm^b$ selects $H^1(\Gm)$ in each factor, giving algebraic comparison-compatible isomorphisms
+\[
+  H^{m+b}(B)_* \xleftarrow{\;\sim\;} H^{m+b}(B, B_D)_* \xrightarrow{\;\sim\;} H^{m+b}(B^\circ, B^\circ \cap B_D)_* \simeq H^m(Z,D)(-b).
+\]
+Pulling back to a Jouanolou affine-space bundle preserves cohomology, and cutting by general affine hyperplanes over $k$ to dimension $m+b$ is injective on $H^{m+b}$ by affine weak Lefschetz \cite[\S6.2]{OpenAIZP2026}. Thus the relative comparison entries are obtained from smooth affine top-cohomology PG systems and Tate twists by algebraic basis changes and matrix inversion; conversely all entries of those systems lie in $\PP$ \cite{KZ,CHH2020}.
+\end{proof}
+
+Now fix a constant PG block (with comparison $a$), a Tate line, and $n$ Kummer path systems $H^1(\Gm, \{1, y_j\})^\vee$ on the coordinates $y = (y_1,\dots,y_n) \in (\Gm \setminus \{1\})^n$, pulled back to the finite \'etale level-four cover required by \cite{OpenAIZP2026}. By \cite[\S10.1]{OpenAIZP2026}, the Kummer comparison matrices from Betti to de Rham coordinates are
+\begin{equation}\label{eq:kummer-mat}
+  \begin{pmatrix} 1 & 0 \\ \ell_j & \theta \end{pmatrix}, \qquad e^{\ell_j} = y_j,
+\end{equation}
+where any chosen logarithm $z_j$ of $y_j$ differs locally from $\ell_j$ by a fixed integer multiple of $\theta$.
+
+\begin{lemma}[Kummer Monodromy on an Arbitrary Algebraic Base]\label{lem:kummer-mono}
+Let $X$ be an irreducible subvariety over $k$ of the level base on which no nontrivial integral monomial $y^m$ ($m \in \Z^n \setminus \{0\}$) is constant. Then $\Lie(M_X)_\C$ contains all $n$ independent unipotent translations on the lower-left entries of \eqref{eq:kummer-mat}, acting by zero on the constant block and the Tate line. The same holds internally in setting~U.
+\end{lemma}
+\begin{proof}
+Resolve $X^{\mathrm{sm}}$ to a smooth projective compactification with normal-crossings boundary divisors $E$. The valuation rows $(\ord_E y_j)_{j=1}^n$ span $\Q^n$: otherwise a nonzero integer linear combination of $\operatorname{div}(y_j)$ would vanish, forcing that monomial $y^m$ to be constant on the projective variety. A small loop around a general point of $E$ acts by monodromy on \eqref{eq:kummer-mat} by translating $(\ell_1,\dots,\ell_n)$ by this valuation row (in units of the positive loop) while fixing the constant block and Tate line. Because monodromy preserves the rational generic Hodge vectors and acts through a finite group on their weight-zero polarized lattice image, a finite-index subgroup of monodromy lies in $M_X$ \cite[Lemma~6.1]{OpenAIZP2026}, so its Zariski closure Lie algebra contains all $n$ translations. The argument transfers internally in setting~U.
+\end{proof}
+
+\begin{lemma}[Isolation Forces All Translation Directions]\label{lem:iso-trans}
+Suppose $r(z) = n$, let $a$ be a constant PG comparison tuple, and let $w$ be a finite complex tuple. If $(a, z, y, w)$ (with $y = e^z$) is isolated by polynomial equations over $k$ on the exponential graph with $a$ held fixed, then $\td_{k(a)} k(a, z, y, w) \ge n$.
+\end{lemma}
+\begin{proof}
+Work in setting~U at an infinite scale $u$ ($g = 0$) at the standard graph point $p$ encoding the level lift over $y$, the full comparison frame (including $a$ and \eqref{eq:kummer-mat}), and extra coordinates $w$. By \cite[Theorem~7.6(ii)]{OpenAIZP2026}, there is a gap representative $q$ negligibly close to $p$ with exact low locus $Y$ (and base low locus $X$) satisfying $\Omega_q(T_q Y) = \Lie(M_X)_\C$, where $\Phi = c(x)^{-1}\sigma$ and $\Omega = \Phi^{-1} d\Phi = \sigma^{-1}\nabla\sigma$. The standard isolating equations (with $a$ constant) vanish at $p$, hence are negligible and therefore vanish at $q$ by gap. By transfer of the ordinary isolating neighborhood, $q$ has the \emph{exact} same projected tuple $(a,z,y,w)$ and marked branch as $p$, so $q = p$.
+
+Since $r(z) = n$, we have $y^m \notin k^\times$ for all $m \in \Z^n \setminus \{0\}$; by transfer, this holds for all internal nonzero $m \in \Z^n$ at the exact base point $y$ of $q = p$. Since $X$ is defined over internal algebraic numbers, no nontrivial internal monomial $y^m$ is constant on $X$. Lemma~\ref{lem:kummer-mono} and $\Omega_q(T_q Y) = \Lie(M_X)_\C$ therefore supply $n$ tangent vectors in $T_q Y$ on which $\Omega$ kills the constant block ($da = 0$) and the Tate line ($d\theta = 0$), while evaluating independently on the lower-left Kummer entries $\Omega_j = \bigl(\begin{smallmatrix}0 & 0\\ (d\ell_j - dy_j/y_j)/\theta & d\theta/\theta\end{smallmatrix}\bigr)$. Since $d\theta = 0$ gives $d\ell_j = dz_j$, the projected vectors evaluate independently under $dz_j - dy_j/y_j$. Every ordinary defining equation of $D = \Loc_k(a,z,y,w)$ is low and vanishes at $q = p$, hence holds on $Y$; thus these $n$ independent vectors lie in the vertical tangent space of $D \to \Loc_k(a)$ at the generic point $(a,z,y,w)$, proving $\td_{k(a)} k(a,z,y,w) \ge n$.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:rel-schanuel} and Exponential Disjointness}
+
+\begin{proof}[Proof of Theorem~\ref{thm:rel-schanuel}]
+Since $\omega(z) = dz - e^{-z}d(e^z)$ is $\Q$-linear and vanishes on $\LL$, it suffices to prove that whenever $r(z) = n$, the $n$ forms $\omega(z_1),\dots,\omega(z_n)$ are linearly independent in $\Omega_{F/\PP}$, where $F = \PP(z,y)$ and $y = e^z$. Suppose otherwise and choose a counterexample of least length $n$. Let $d = \td_\PP F$ and let $k' < n$ be the rank of $\{\omega(z_j)\}$ in $\Omega_{F/\PP}$.
+
+If $d - k' > 0$, choose a basis of $d - k'$ linearly independent $\PP$-derivations of $F$ annihilating all $\omega(z_j)$, let $C \subset F$ be their common field of constants, and set $W = C \cap \Span_\Q(z_1,\dots,z_n)$, $b = \dim_\Q W$. Because the derivations are determined on $y_j$ by their values on $z_j$, their evaluation on $(z_1,\dots,z_n)$ has rank $d - k' > 0$, so $b < n$. Choosing a $\Q$-basis of $W$ inside $\sum \Z z_j$, their exponentials lie in $C$; by minimality of $n$, $\td_\PP C \ge b$. On the other hand, Ax's differential Schanuel theorem \cite[Theorem~3]{Ax1971} (in the form \cite[Theorem~5.1]{Kirby2009}) gives $\td_C F \ge (n - b) + (d - k')$. Adding yields $d = \td_\PP C + \td_C F \ge n + d - k'$, whence $k' \ge n$, contradiction.
+
+Therefore $d = k' < n$. At the generic point $(z,y)$ of its algebraic locus over the algebraically closed field $\PP$, the differentials of the graph equations $Y_j = e^{Z_j}$ are nonzero multiples of $\omega(z_j)$ and span the full $d$-dimensional cotangent space. By the holomorphic inverse function theorem, $(z,y)$ is isolated on this locus intersected with the exponential graph. Let $w$ list the coefficients in $\PP$ of finitely many defining equations of this locus, and choose a constant PG comparison tuple $a$ via Lemma~\ref{lem:constants} so that $w$ is algebraic over $k(a)$. Fixing $w$ locally by algebraic equations over $k(a)$, $(a,z,y,w)$ is isolated with $a$ fixed, while $\td_{k(a)} k(a,w,z,y) = d < n$ (since $a \subset \PP$ gives the lower bound and the $d$-dimensional equations over $k(w)$ give the upper bound). This contradicts Lemma~\ref{lem:iso-trans}, proving \eqref{eq:rel-schanuel} and the rank assertion.
+
+We now deduce (i)--(iii) (each formally verified in Stage~1 of \nolinkurl{Lean/PeriodsTranscendenceAndOrbits.lean}):
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item If $z \in \LL$, then $z \in \PP$ and $e^z \in k^\times \subset \PP$. Conversely, if $z, e^z \in \PP$, then $\td_\PP \PP(z, e^z) = 0$, so \eqref{eq:rel-schanuel} forces $r(z) = 0$, i.e., $z \in \LL$ (\nolinkurl{relative_schanuel_one_iff}).
+  \item Since $e = e^1$ is transcendental over $\Q$ (Hermite, 1873), $1 \notin \LL$. As $1 \in \PP$, applying \eqref{eq:rel-schanuel} to $z = (1)$ gives $\td_\PP \PP(1, e) = \td_\PP \PP(e) \ge 1$, so $e$ is transcendental over $\PP$ and $e \notin \PP$ (\nolinkurl{exp_one_transcendental_over_periods}).
+  \item First, $1, \pi$ are $\Q$-linearly independent mod $\LL$: if $\alpha = m + n\pi \in \LL$ ($m, n \in \Z$), then either $\alpha$ and $\theta = 2\pi i$ are $\Q$-linearly independent (contradicting \cite[Theorem~1.1]{OpenAISchanuel2026} since $e^\alpha \in k^\times$, $e^\theta = 1$, and $\alpha, \theta$ are algebraically dependent over $\Q$) or $\alpha \in \Q\theta \cap \R = \{0\}$, forcing $m = n = 0$. By \eqref{eq:rel-schanuel}, $\{e, e^\pi\}$ are algebraically independent over $\PP$. Next, $1, \pi, \log\pi$ are $\Q$-linearly independent mod $\LL$: a nontrivial relation $n_0 + n_1\pi + n_2\log\pi \in \LL$ ($n_2 \neq 0$) would yield $e^{n_0}(e^\pi)^{n_1}\pi^{n_2} \in k^\times$, contradicting either transcendence of $\pi$ (if $n_0 = n_1 = 0$) or independence of $\{e, e^\pi\}$ over $\PP$ (otherwise). Hence $\{e, e^\pi, \log\pi\}$ are algebraically independent over $\PP$. Finally, a nontrivial relation $c_0 + c_1\pi + c_2\log\pi + c_3 e\log\pi = \ell \in \LL \subset \PP$ ($c_3 \neq 0$) would give a nontrivial polynomial relation over $\PP$ between $e$ and $\log\pi$, impossible. Applying \eqref{eq:rel-schanuel} to $z = (1, \pi, \log\pi, e\log\pi)$ whose exponentials are $(e, e^\pi, \pi, \pi^e)$ gives $\td_\PP \PP(e, e^\pi, \log\pi, \pi^e) \ge 4$, proving joint algebraic independence (\nolinkurl{four_constants_indep_over_periods}). \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{theorem}[Linear Disjointness of Isolated Exponential Calculations]\label{thm:disjoint}
+Let $L = \acl_\C k(\LL)$ and let $\EE \subset \C$ be the union of all fields obtained from $k$ by finitely many steps of adjoining an isolated complex solution of a finite polynomial system in $(Z, \exp Z, W)$ over the current field and taking relative algebraic closure in $\C$. Assuming \cite[Theorem~7.6(ii)]{OpenAIZP2026} and \cite[Theorem~1.1]{OpenAISchanuel2026}, $\EE$ and $\PP$ are linearly disjoint over $L$; in particular $\EE \cap \PP = L$.
+\end{theorem}
+\begin{proof}
+For any finite calculation with concatenated exponential arguments $z$, let $V = \Span_\Q(z)$, $N = \dim_\Q V$, and $b = \dim_\Q(V \cap \LL)$. At each step, expressing new arguments integrally modulo the previous $\Q$-span and substituting the corresponding Laurent monomials preserves isolation on the graph of the $r$ new basis exponentials, bounding the local dimension jump by $r$ and hence the total transcendence degree over $k$ by $N$; complex Schanuel \cite[Theorem~1.1]{OpenAISchanuel2026} gives the matching lower bound $N$, so the field is $\acl_\C k(z, e^z)$ of transcendence degree $N$ over $k$, while a $\Q$-basis of $V \cap \LL$ has transcendence degree $b$ over $k$ inside $L$. Thus
+\[
+  N - b \ge \td_L L(z, e^z) \ge \td_\PP \PP(z, e^z) \ge N - b
+\]
+by Theorem~\ref{thm:rel-schanuel}. Because $L$ is algebraically closed, preservation of transcendence degree under base extension to $\PP$ implies linear disjointness over $L$ (the prime ideal of any finite tuple over $L$ stays prime over $\PP$ by geometric integrality). Passing to the directed union gives $\EE \cap \PP = L$.
+\end{proof}
+
+% ==============================================================================
+\section{CM Torus Profiles, Gamma Periods, and Exact Degree \texorpdfstring{$[F(\Gamma(a/b)):F]=b$}{[F(Gamma(a/b)):F]=b}}
+\label{sec:gamma}
+% ==============================================================================
+
+\subsection{Effective Hodge Range of Bounded Semialgebraic Volumes}
+
+\begin{lemma}[Effective Hodge Range of $\VV_{d+1}$]\label{lem:effective-hodge}
+Every element of $\VV_{d+1}$ ($d \ge 0$) is a $k$-linear combination of actual de Rham to Betti comparison entries of constant PG systems whose Deligne Hodge indices $(p,q)$ all lie in $[0, d]$ (without dividing by any Tate period). Moreover, $\KK = \bigcup_{d\ge 0} \VV_{d+1}$.
+\end{lemma}
+\begin{proof}
+For $d = 0$, bounded semialgebraic sets in $\R^1$ have algebraic lengths in $k = \VV_1$. For $d \ge 1$, apply cylindrical algebraic decomposition in the last coordinate $x_{d+1}$ to express the volume of a bounded semialgebraic set in $\R^{d+1}$ over $k_\R$ as a finite signed sum of integrals $\int_C g(x_1,\dots,x_d)\,dx_1\cdots dx_d$ of bounded real algebraic branch functions over bounded open cells $C \subset \R^d$. Each graph lies in the smooth real locus of a $d$-dimensional affine variety over $k_\R$ (deleting the discriminant and leading-coefficient loci of the branch's squarefree polynomial) with frontier of dimension $< d$; taking its closure in $(\mathbb{P}^1)^{d+1}$ so that $x_1,\dots,x_{d+1}$ extend to morphisms to $\mathbb{P}^1$ and resolving the pair of this projective model and a proper closed locus containing the frontier, singular locus, and polar divisor yields a smooth projective variety $Z/k_\R$ and a simple normal crossings divisor $D$. Since the branch $g$ and coordinates $x_1,\dots,x_d$ are bounded on the cell $C$ and all $x_i$ are regular morphisms $Z \to \mathbb{P}^1$, the compact closure of the lifted open cell avoids the polar locus of $x_{d+1}\,dx_1\wedge\cdots\wedge dx_d$; passing to the smooth quasi-projective complement $Z_0 \subset Z$ of that polar locus and setting $D_0 = D \cap Z_0$, the lifted cell yields a relative $d$-cycle on $(Z_0, D_0)$ paired with the regular closed $d$-form $x_{d+1}\,dx_1\wedge\cdots\wedge dx_d$ on $Z_0$ (which restricts to zero on every stratum of $D_0$). By the suspension of Lemma~\ref{lem:constants} (undoing the Tate twist in the PG category), $H^d(Z_0, D_0)$ is a PG system whose Deligne mixed Hodge indices $(p,q)$ still lie in $[0, d]$: for smooth quasi-projective $Z_0$ and simple normal crossings divisor $D_0$, the Mayer--Vietoris / alternating restriction spectral sequence involves only cohomologies $H^j$ of smooth quasi-projective strata with $j \le d$, whose Deligne Hodge indices lie in $[0, j]$. Conversely, every convergent rational integral \eqref{eq:kz-raw} was reduced in Lemma~\ref{lem:susp} to a finite sum of integrals of bounded semialgebraic chart densities over rational boxes, whose signed subgraphs place it in $\VV_{n+1}$.
+\end{proof}
+
+\subsection{The Torus of All CM Types and Connected Enlargement Kernels}
+
+Let $E \subset k$ be a finite Galois CM field with Galois group $G = \Gal(E/\Q)$ and central complex conjugation $c \in G$. Define the \emph{reflection lattice}
+\begin{equation}\label{eq:lambda-E}
+  \Lambda_E = \{h : G \to \Z \mid h(g) + h(cg) \text{ is independent of } g \in G\}.
+\end{equation}
+The constant $h(g) + h(cg)$ is the \emph{weight} of $h$, and $\one \in \Lambda_E$ denotes the constant function $1$ (of weight~$2$). A \emph{CM type} is a function $\Phi : G \to \{0,1\}$ with $\Phi(g) + \Phi(cg) = 1$ for all $g \in G$. Every nonnegative $h \in \Lambda_E$ of weight $w$ is a sum of $w$ CM types (on each pair $\{g, cg\}$, let $h(g)$ summands select $g$ and $w - h(g) = h(cg)$ select $cg$); hence the CM types generate $\Lambda_E$.
+
+For each CM type $\Phi$, the complex torus $\C^\Phi/\Phi(\OO_E)$ admits a Riemann form over $E$ (via a purely imaginary element with prescribed signs on $\Phi$) and spreads out and specializes to a polarized CM abelian variety over $k$ with $\OO_E$-action of type $\Phi$. Let $P_E$ be the direct sum of $H^1$ of all such CM abelian varieties together with $\Q(-1)$, let $T_E = \MT((P_E)_B)$, and let $\mu : \Gm \to (T_E)_\C$ be the Hodge cocharacter acting by $t^p$ on type $(p,q)$.
+
+\begin{lemma}[Character Lattice of the Full CM Torus]\label{lem:cm-chars}
+$T_E$ is a torus split over $E$ whose character lattice $X^*(T_E)$ identifies with $\Lambda_E$ via $\lambda \mapsto h_\lambda$, where $h_\lambda(g) = \langle \lambda, g^{-1}\mu \rangle$. Under Proposition~\ref{prop:fixed-orbit}, there exist nonzero complex numbers $p_h$ ($h \in \Lambda_E$), multiplicative in $h$ with $p_\one = \theta$, such that the regular function ring of the comparison orbit of $P_E$ evaluated at the actual comparison is
+\[
+  k[\Lambda_E] = \bigoplus_{h \in \Lambda_E} k\, p_h,
+\]
+and for each CM type $h$, $p_h$ is (up to $k^\times$) a nonzero $H^1$ eigenperiod of the corresponding CM abelian variety. The same holds upon adjoining any additional CM cohomologies whose characters split over $E$ with profiles in $\Lambda_E$.
+\end{lemma}
+\begin{proof}
+Commutation with $E$ places $T_E$ in a product of tori; since $T_E$ is generated by the Galois conjugates of $\mu$ (and $\overline{\mu} = c\mu$), the map $\lambda \mapsto h_\lambda$ is injective. Each embedding eigenline has exponents $0,1$ exchanged by $c$, and $\Q(-1)$ has profile $\one$; by faithfulness the image lies in $\Lambda_E$, and the identity embedding line of $H^1$ for $\Phi$ has profile $\Phi$, so all CM types occur and the image is all of $\Lambda_E$. Choosing $E$-eigenbases over $k$ in Betti and de Rham cohomology, each diagonal comparison entry is an eigenfunction for left $T_E$-translation; two entries of the same character differ by $k^\times$ on the transitive orbit. Picking values on a $\Z$-basis containing the primitive element $\one$ (with $p_\one = \theta$) and extending multiplicatively gives $k[\Lambda_E] = \bigoplus_{h \in \Lambda_E} k\,p_h$ by linear independence of characters on the orbit and \eqref{eq:fixed-orbit}.
+\end{proof}
+
+For any sublattice $L \subseteq \Lambda_E$, put $L^{\mathrm{sat}} = \Lambda_E \cap (L \otimes \Q)$, $K_L = k(p_h : h \in L)$, and $\FF_L = \acl_\C(K_L)$.
+
+\begin{lemma}[Connected Enlargement Kernel and Fraction-Field Descent]\label{lem:cm-connected}
+For any extra constant PG system $V$, the projection $J \to T_E$ from the joint Mumford--Tate group of $P_E \oplus V$ to $T_E$ has connected kernel. Consequently the projection of comparison orbits is faithfully flat with geometrically integral fibers, and $F \cap \FF_{\Lambda_E} = K_{\Lambda_E}$.
+\end{lemma}
+\begin{proof}
+Surjectivity of $J \to T_E$ is tensor functoriality. Quotienting $J$ by the identity component of $\ker(J \to T_E)$ gives a connected group $\widetilde{T}$ finite over $T_E$, hence a torus (its unipotent radical and derived subgroup map trivially and are connected). The joint Hodge cocharacter projects to a cocharacter $\widetilde{\mu}$ lifting $\mu$. For any character $\lambda \in X^*(\widetilde{T})$, some multiple $n\lambda$ ($n > 0$) descends to $T_E$ with profile $h \in \Lambda_E$. For every $g \in G$, lifting $g^{-1}$ to $\Gal(\overline{\Q}/\Q)$ and pairing $\lambda$ with the conjugate of $\widetilde{\mu}$ yields the integer $h(g)/n$. Thus $h/n \in \Lambda_E$ is the profile of a character of $T_E$ whose pullback equals $\lambda$ (as $X^*(\widetilde{T})$ is torsion-free). Hence $\widetilde{T} \xrightarrow{\sim} T_E$ and $\ker(J \to T_E)$ is connected.
+
+Over $\C$, the orbit projection is a translate of the surjective smooth group map $J \to T_E$ with connected kernel, hence is faithfully flat with geometrically integral fibers. Therefore $k(T_E)$ is relatively algebraically closed in $k(J)$, and any rational function on $T_E$ that pulls back to a regular function on $J$ is regular on $T_E$ (by faithful-flatness contraction of principal ideals). Representing numerator and denominator of any $x \in F \cap \FF_{\Lambda_E}$ by extra PG systems $V$ (Lemma~\ref{lem:effective-hodge}) and invoking genericity \eqref{eq:fixed-orbit} puts $x \in K_{\Lambda_E}$. Conversely every $p_h$ is a quotient of CM type periods, hence in $F$.
+\end{proof}
+
+\begin{theorem}[CM Period Ring and Exact Volume Filtration]\label{thm:cm-ring}
+For every sublattice $L \subseteq \Lambda_E$ and every $d \ge 0$,
+\begin{equation}\label{eq:cm-ring}
+  \FF_L \cap \VV_{d+1} = \bigoplus_{\substack{h \in L^{\mathrm{sat}} \\ 0 \le h(g) \le d\;\forall g \in G}} k\,p_h.
+\end{equation}
+\end{theorem}
+\begin{proof}
+First take $L = \Lambda_E$. If $x \in \FF_{\Lambda_E} \cap \VV_{d+1}$, write $x$ as a $k$-linear combination of actual comparison entries of an extra system $V$ with Hodge indices in $[0,d]$ (Lemma~\ref{lem:effective-hodge}). By Lemma~\ref{lem:cm-connected} and genericity \eqref{eq:fixed-orbit}, $x$ descends to a regular function $\sum_h a_h p_h \in k[\Lambda_E]$. For each $g \in G$, apply an automorphism of $\C$ extending $g^{-1}$ on $E$ to the joint Hodge cocharacter in Betti coordinates: its exponents on $V$ remain in $[0,d]$, while its projection to $T_E$ is $g^{-1}\mu$, scaling $p_h$ by $t^{h(g)}$. Surjectivity and linear independence of characters force $0 \le h(g) \le d$ for every $h$ with $a_h \neq 0$ and every $g \in G$.
+
+Conversely, if $h \in \Lambda_E$ has $a = \min h \ge 0$ and $b = \max h \le d$, then $h - a\one$ is nonnegative of weight $b - a$ and splits as a sum of $b - a$ CM types $\Phi_j$, giving $p_h \in k^\times \theta^a \prod_{j=1}^{b-a} p_{\Phi_j}$. Each of the $b$ factors is a degree-one period (an integral of a regular algebraic $1$-form along a compact semialgebraic $C^1$ path, hence a $1$-variable bounded semialgebraic density integral), so their product is a $b$-variable bounded density integral whose signed subgraphs lie in $\VV_{b+1} \subseteq \VV_{d+1}$. Finally, extending a basis of $L^{\mathrm{sat}}$ to $\Lambda_E$ makes the complementary coordinates purely transcendental over $K_{L^{\mathrm{sat}}}$ (finite over $K_L$), restricting the support to $L^{\mathrm{sat}}$.
+\end{proof}
+
+\subsection{Fermat Curve Eigenperiods and Proof of Theorem~\ref{thm:gamma}}
+
+Set $E = \Q(\mu_N)$ where $4 \mid N$ and $N$ is a common denominator of all $x_j$, so $G = \Gal(E/\Q) \simeq (\Z/N\Z)^\times$.
+
+\begin{lemma}[Fermat Eigenperiods and Exact Profile of $\Gamma(a/b)^b$]\label{lem:fermat-gamma}
+Let $x = a/b \in (0,1)$ in lowest terms ($\gcd(a,b) = 1$, $b \ge 2$) with $b \mid N$. Then $\Gamma(x)^b$ is an ordinary period belonging to $k^\times p_{h_x}$, where $h_x(u) = b(1 - \{ux\})$ for $u \in (\Z/N\Z)^\times$.
+\end{lemma}
+\begin{proof}
+For integers $1 \le a, r < b$ with $a + r \neq b$, consider the algebraic $1$-form $\omega_{a,r} = X^{a-1} Y^{r-b}\,dX$ on the smooth projective Fermat curve $X^b + Y^b = 1$. Its integral along the positive real arc from $(0,1)$ to $(1,0)$ is $B(a/b, r/b)/b$; applying $(1 - g_1)(1 - g_2)$ for primitive $b$-th root coordinate rotations cancels the endpoints and multiplies the integral by two nonzero cyclotomic factors, yielding a closed Betti cycle with period in $k^\times B(a/b, r/b)$. When $a + r < b$, $\omega_{a,r}$ is holomorphic; when $a + r > b$, its poles at infinity are of the second kind (simultaneous rotation fixes each point at infinity and its residue while scaling $\omega_{a,r}$ by a nontrivial character). Since these $(b-1)(b-2) = 2g$ forms have distinct characters under $(\mu_b)^2$, they span the one-dimensional eigenspaces of $H^1$, with the holomorphic ones spanning $H^{1,0}$. Acting by $u \in (\Z/N\Z)^\times$ multiplies both exponents by $u \bmod b$, so $B(a/b, r/b)$ has profile $u \mapsto \one_{\{ua/b\} + \{ur/b\} < 1}$ (and for $a + r = b$, $B(a/b, r/b) = \pi/\sin(\pi a/b)$ has constant profile $\one$, so in every case the indicator is $\{ua/b\} + \{ur/b\} \le 1$).
+
+Setting $x_j = \{jx\}$ for $j = 1,\dots,b-1$, Euler's beta identity and $\Gamma(y+1) = y\Gamma(y)$ give $\prod_{j=1}^{b-1} B(x, x_j) \in k^\times \Gamma(x)^b$ (each denominator $\Gamma(x+x_j)$ is an algebraic multiple of $\Gamma(x_{j+1})$ and the last is $\Gamma(1) = 1$; for $b = 2$ use $\Gamma(1/2)^2 = \pi$). For each $u \in (\Z/N\Z)^\times$, as $j$ runs over $1,\dots,b-1$, $\{ux_j\}$ runs once over $1/b,\dots,(b-1)/b$, of which precisely $b - b\{ux\} = b(1 - \{ux\})$ satisfy $\{ux\} + \{ux_j\} \le 1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:gamma}]
+Use $\Gamma(x+1) = x\Gamma(x)$ to reduce all nonintegral $x_j$ into $(0,1)$ and drop integral arguments (which contribute factorials in $\Q^\times$). Choose a positive integer $\ell$ such that $\ell q_0 \in \Z$ and each $\ell q_j$ is an integer multiple of the reduced denominator of $x_j$. By Lemma~\ref{lem:fermat-gamma},
+\begin{equation}\label{eq:z-ell}
+  z^\ell \in k^\times p_{\ell f}.
+\end{equation}
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item If $z \in \KK$, Theorem~\ref{thm:cm-ring} for $L = \Lambda_E$ places $z$ in the Laurent polynomial ring $k[\Lambda_E]$. Since $z^\ell \in k^\times p_{\ell f}$ is a unit in $k[\Lambda_E]$, $z$ itself is a unit, hence a scalar monomial $c\,p_h$ with $h \in \Lambda_E$. Then $\ell h = \ell f$, so $f = h \in \Lambda_E$ is integral, and Theorem~\ref{thm:cm-ring} forces $f(u) \ge 0$ for all $u \in G$ and exact volume dimension $\delta(z) = 1 + \max_u f(u)$. Conversely, if $f(u) \in \Z_{\ge 0}$ for all $u$, then $f(u) + f(-u)$ is constant (since $\{(-u)x_j\} = 1 - \{ux_j\}$ for $x_j \notin \Z$), so $f \in \Lambda_E$, $z/p_f \in k^\times$ by \eqref{eq:z-ell}, and Theorem~\ref{thm:cm-ring} puts $z \in \KK$ with $\delta(z) = 1 + \max_u f(u)$.
+  \item If $z \in F$, then $z \in F \cap \FF_{\Lambda_E} = K_{\Lambda_E}$ by Lemma~\ref{lem:cm-connected}. Expressing $z$ as a rational function in a basis of $\Lambda_E$ and computing orders along coordinate divisors from $z^\ell \in k^\times p_{\ell f}$ forces every coordinate of $\ell f$ to be divisible by $\ell$, hence $f \in \Lambda_E \subseteq \Z^G$. Conversely, if $f \in \Z^G$, then $f \in \Lambda_E$ and $z \in k^\times p_f \subset F$. The same criterion applies to every integer-power product of a finite list $z_1,\dots,z_r$. Since $F$ contains all roots of unity, $F(z_1,\dots,z_r)/F$ is finite abelian Kummer; pairing $\tau \in \Gal(F(z_1,\dots,z_r)/F)$ with any monomial $v$ via $\tau(v)/v \in \mu_\infty$ depends only on the class of its profile modulo $\Z^G$ and is nondegenerate on both sides by Kummer theory, establishing the Pontryagin duality and $[F(z):F] = \min\{m > 0 : mf \in \Z^G\}$.
+  \item For $z = \Gamma(a/b)$ with $b \ge 2$ and $\gcd(a,b) = 1$, $f(u) = 1 - \{ua/b\}$. For any $m \in \Z_{>0}$, if $mf \in \Z^G$ then evaluating at $u = 1$ gives $m(1 - \{a/b\}) \in \Z$, hence $ma/b \in \Z$, so $b \mid m$; conversely $b \mid m$ implies $m f(u) \in \Z$ for all $u$ (formalized in \nolinkurl{single_gamma_profile_mul_int_iff} and \nolinkurl{single_gamma_min_denom_eq}). Thus $[F(\Gamma(a/b)):F] = b$ and $\Gamma(a/b) \notin \KK$ (\nolinkurl{gamma_reduced_exact_degree_and_nonperiod}). For $\Gamma(a/b)^b$, the profile $bf(u) = b(1-\{ua/b\})$ takes values in $\{1,\dots,b-1\}$ and attains $b-1$ at $u \equiv a^{-1} \pmod b$ (\nolinkurl{single_gamma_power_profile_max}), giving $\delta(\Gamma(a/b)^b) = 1 + (b-1) = b$ (\nolinkurl{gamma_reduced_power_volDim}). Specializing to $(a,b) = (1,2), (1,3), (1,4)$ verifies $\sqrt{\pi} = \Gamma(1/2)$ (degree~$2$), $\Gamma(1/3)$ (degree~$3$), and $\Gamma(1/4)$ (degree~$4$) (\nolinkurl{concrete_gamma_degrees}). Note also that $\Gamma(1/3)^3/\pi$ has profile $(1,0)$ on $(\Z/3\Z)^\times$ and volume dimension~$2$, whereas $\Gamma(1/3)^3/\pi^2$ has profile $(0,-1) \notin \Z_{\ge 0}^2$ and lies outside $\KK$ (\nolinkurl{gamma_third_cube_div_pi}).
+  \item For $z = \prod_{j=1}^s \Gamma(x_j)$, every term $1 - \{ux_j\}$ is strictly positive (hence $f(u) \ge 0$ for all $u$), and $f(u) + u\sum_j x_j \in \Z$ for all $u$. Thus $f(u) \in \Z_{\ge 0}$ for all $u$ if and only if $\sum_j x_j \in \Z$ (testing $u = 1$ for necessity; formalized in \nolinkurl{gamma_product_nonneg_int_iff} and \nolinkurl{gamma_product_period_iff}). \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{corollary}[The $\widehat{\Z}$ Galois Tower of Rational Gamma Values]\label{cor:gamma-tower}
+Over $F = \Frac(\KK)$, the field generated by all values $\Gamma(x)$ ($x \in \Q_{>0}$) has Galois group $\widehat{\Z}$, and its finite intermediate fields are uniquely $F(\Gamma(1/b))$ ($b \ge 1$).
+\end{corollary}
+\begin{proof}
+For any finite list $\Gamma(a_i/b_i)$, the profile classes $u \mapsto -u a_i/b_i \bmod \Z$ are determined injectively by evaluation at $u = 1$, generating the cyclic subgroup of $\Q/\Z$ of order $\operatorname{lcm}(b_i)$. Passing to the inverse limit via Theorem~\ref{thm:gamma}(ii) gives $\Hom(\Q/\Z, \mu_\infty) \simeq \widehat{\Z}$.
+\end{proof}
+
+% ==============================================================================
+\section{Goncharov--Zagier Direct Weight Grading and Exact MZV Volume Dimension}
+\label{sec:mzv}
+% ==============================================================================
+
+\subsection{Complete Path Comparisons and the Volume Upper Bound}
+
+Let $Y = \A^1_k \setminus A$ for a nonempty finite set $A \subset k$ (for multiple zeta values, $A = \{0, 1\}$), and fix a finite connected graph of paths on $Y(\C)$ whose vertices are algebraic points or nonzero algebraic tangent vectors at every puncture $a \in A$. Fix a truncation length $D \ge 1$. Let $R$ be the $k$-algebra generated by $\theta$ (weight~$1$) and all tangentially regularized iterated integral coefficients of edges of the graph in the letters $\omega_a = \frac{dx}{x-a}$ ($a \in A$) through word length $D$, let $R_m$ be the $k$-span of total weight-$m$ monomials, and let $F = \acl_\C(\Frac R)$.
+
+\begin{lemma}[Complete Mixed Tate Path Comparison]\label{lem:path-comp}
+Assume \cite[Sections~2--3]{OpenAIOddZeta2026}. There exists a finite mixed Tate PG system $P$ over a point (including $\Q(-1)$) whose de Rham to Betti comparison $\sigma$, in a weight-adapted Betti basis and a de Rham word basis, satisfies:
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item Rows have weight $2j$ and columns have weight $2i$ ($0 \le i, j \le D$); $\sigma_{ji} = 0$ for $j > i$; each diagonal block is $\theta^j I$; and the Hodge cocharacter transported to the de Rham side acts by $t^i$ on columns of length $i$.
+  \item $R = k[\sigma]$, $k[\sigma, \sigma^{-1}] = R[\theta^{-1}]$, each entry $\sigma_{ji}$ lies in $R_i$, and $\theta^{-j}\sigma_{ji}$ is a polynomial of weight $i - j$ in the generators for $i \ge j$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For distinct ordinary endpoints, the truncated unipotent path torsor functions of length $\le D$ are realized by the Deligne--Goncharov relative cohomology $H^D(Y^D, \text{faces})$ \cite[\S3]{DG2004} in the PG form of \cite[\S3, Proposition~3.2, Lemmas~3.1, 3.3]{OpenAIOddZeta2026} (with word basis spanning $W_{2i} \cap F^i$ in length $i$). Tangential endpoints and loops are realized as compatible subquotients via local monodromy transport and Kummer projection (or directly by tangential degeneration \cite[Theorem~10.4]{OpenAIZP2026}). Choosing meridian loops $g_a$ at the initial vertex of each edge via graph connectors $H$, the dual truncated path basis $(g_{a_1}-1)\cdots(g_{a_j}-1)\gamma$ ($0 \le j \le D$) evaluates via the tangential monodromy series $H(\exp(\theta e_a) - 1)H^{-1}$. Each of the $j$ factors supplies a factor of $\theta$ and uses at least one letter, so dividing $\sigma_{ji}$ by $\theta^j$ leaves a polynomial of weight $i - j$ in edge coefficients of length $\le i - j$, with the $j = 0$ row giving the original edge coefficients and the diagonal blocks equal to $\theta^j I$.
+\end{proof}
+
+\begin{lemma}[Volume Upper Bound $R_m \subseteq \VV_{m+1}$]\label{lem:mzv-upper}
+For every $m \ge 0$, $R_m \subseteq \VV_{m+1}$.
+\end{lemma}
+\begin{proof}
+Represent each edge by an algebraic piecewise-linear path following the prescribed tangent rays, split so each piece has at most one singular endpoint, and remove initial singular letters by shuffle regularization (the single singular letter integrates to an algebraic logarithm, a $1$-variable integral on $\Gm$). On a straight singular segment with $s$ ordered variables $0 < t_1 < \cdots < t_s < 1$, all poles are simple factors $1/t_j$ ($j \ge 2$), completely canceled by the Jacobian $u_2 u_3^2 \cdots u_s^{s-1}$ of the cube substitution $t_j = u_j\cdots u_s$ ($u_j \in (0,1)$). Multiplying independent variables for products (including $\theta$ as a $1$-variable integral), padding by unit intervals, and taking signed subgraphs places every weight-$m$ monomial in $\VV_{m+1}$.
+\end{proof}
+
+\subsection{Tate Splitting, Direct Weight Grading, and Proof of Theorem~\ref{thm:mzv}}
+
+Let $M = \MT(P_B)$ and $T = \Loc_k(\sigma) = M_\C \sigma$ (Proposition~\ref{prop:fixed-orbit}). The Tate character $\chi : M \to \Gm$ has unipotent kernel $U$ (all weight gradeds are Tate); denote by $\tau$ the Tate coordinate function on $T$ with $\tau(\sigma) = \theta$.
+
+\begin{lemma}[Tate Splitting and Connected Enlargement Projection]\label{lem:mzv-split}
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item There is a splitting $\lambda : \Gm \to M$ of $\chi$ over $k$ acting by $t^j$ on weight-$2j$ rows in adapted Betti bases, giving $T \simeq T_1 \times \Gm$ ($T_1 = \{\tau = 1\}$), $k[T] = A_1[\tau, \tau^{-1}]$, and $R = A_1[\tau]$ where $A_1 = k[T_1]$.
+  \item Adjoining any finite list of extra PG systems $V$ yields a joint orbit $\widetilde{T}$ whose projection $\pi : \widetilde{T} \to T$ is faithfully flat with geometrically integral fibers; hence $k(T)$ is relatively algebraically closed in $k(\widetilde{T})$ and regular functions upstairs belonging to $k(T)$ descend to $k[T]$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) The Hodge cocharacter $\mu$ splits $\chi$ over $\C$ with weights $j$ on weight-$2j$ rows; by conjugacy of maximal tori over the algebraically closed field $k$, a splitting $\lambda$ with the same weights exists over $k$. Left multiplication $(s, t) \mapsto \lambda(t)s$ identifies $T \simeq T_1 \times \Gm$, pulling back $A_1$ to the algebra generated by normalized entries $\tau^{-j}\sigma_{ji}$, which all lie in $R$ by Lemma~\ref{lem:path-comp}(ii). Conversely all entries of $\sigma$ are polynomials in these normalized entries and nonnegative powers of $\tau$, so $R = A_1[\tau]$.
+
+(ii) The joint Tate kernel $\ker(\widetilde{M} \to \Gm)$ is connected (split by the joint Hodge cocharacter $\widetilde{\mu}$) and surjects onto the unipotent group $U$. Any surjection from a connected algebraic group in characteristic zero onto a unipotent group has connected kernel (quotienting by the kernel's identity component leaves a connected group finite over $U$, whose reductive Levi factor must be trivial and which therefore has no nontrivial finite subgroup). Translation gives geometric integrality of fibers and faithful flatness, yielding algebraic closure of $k(T)$ in $k(\widetilde{T})$ and ideal contraction for regular functions.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:mzv}]
+For the multiple zeta value algebra, take $Y = \A^1_k \setminus \{0,1\}$ and the single edge from the unit tangent at $0$ to the negative unit tangent at $1$. By \cite[\S2.2]{OpenAIOddZeta2026}, its convergent coefficients are (up to sign) the multiple zeta values, while shuffle regularization removes initial and final singular letters without altering the generated algebra; taking the directed union over truncation lengths $D \ge 1$ reduces every identity to a single finite truncation $D$.
+
+\emph{Step 1: Strict directness of $R = \bigoplus_{m\ge 0} R_m$ and degree truncation.}
+On the comparison orbit $T = M_\C \sigma$, right multiplication by the transported Hodge cocharacter $\rho(t) : s \mapsto s \cdot \sigma^{-1}\mu(t)\sigma$ preserves $T$ and scales every column of length $i$ by $t^i$ and $\tau$ by $t$ (Lemma~\ref{lem:path-comp}(i)), hence acts on the weight-$m$ subspace $R_m \subset k[T]$ by $\rho(t)\cdot r_m = t^m r_m$. In characteristic zero, evaluating at $t = 2$ and peeling the maximum weight via $(\rho(2) - 2^M\mathrm{id})$ proves inductively that any finite vanishing weight sum $\sum_{m \in S} v_m = 0$ ($v_m \in R_m$) forces every $v_m = 0$ (formalized in \texttt{torus\_weight\_sum\_zero\_implies\_each\_zero} and \texttt{torus\_weight\_iSupIndep}). Thus $R = \bigoplus_{m\ge 0} R_m$ is strictly direct (\texttt{mzv\_weight\_direct}).
+
+\emph{Step 2: Exact volume filtration $F \cap \VV_{d+1} = \bigoplus_{m=0}^d R_m$.}
+Let $x \in F \cap \VV_{d+1}$. By Lemma~\ref{lem:effective-hodge}, $x$ is a $k$-linear combination of actual comparison entries of an extra system $V$ with Hodge indices in $[0, d]$. By Proposition~\ref{prop:fixed-orbit} and Lemma~\ref{lem:mzv-split}(ii), $x$ descends to a regular function $f \in k[T] = A_1[\tau, \tau^{-1}]$.
+First, conjugate the joint cocharacter $\widetilde{\mu}$ inside $\widetilde{M}_\C$ so that it projects to the maximal torus splitting $\lambda$ of Lemma~\ref{lem:mzv-split}(i) (lifting a conjugator in $U(\C)$). Its exponents on $V$ remain in $[0,d]$, so $t \mapsto f(\lambda(t)s)$ is a polynomial in $t$ with exponents in $[0,d]$ for every $s \in T_1(\C)$. Eliminating negative Laurent powers (formalized in \texttt{laurent\_neg\_power\_elimination}) kills every negative power of $\tau$, forcing $f \in A_1[\tau] = R$. In particular, taking only the Tate line $\Q(-1)$ shows that $\tau^{-1}$ (weight~$-1$, representing $1/\theta$ and hence $1/\pi$) cannot transform polynomially under $\lambda(t)$ for any $d \ge 0$, proving $1/\pi \notin \KK$ (\texttt{inv\_pi\_not\_ordinary\_period}). Similarly, since $\pi \in R_1 \setminus \{0\}$ implies $\sqrt{\pi} \in F_{\mathrm{MZV}}$, if $\sqrt{\pi} \in \KK$ then $\sqrt{\pi} \in F_{\mathrm{MZV}} \cap \KK = R = \bigoplus_{m\ge 0} R_m$, impossible because the square of any nonzero element of the $\Z_{\ge 0}$-graded integral domain $R$ has even top weight whereas $\pi \in R_1$ has odd weight~$1$; hence $\sqrt{\pi} \notin \KK$.
+Second, apply right multiplication by the transported joint Hodge cocharacter $\sigma_0^{-1}\widetilde{\mu}(t)\sigma_0$ on $\widetilde{T}_\C$. On $V$ this again yields a polynomial in $t$ of degree at most $d$, while on $T$ it scales $R_m$ by $t^m$. By polynomial degree truncation under a torus action (formalized in \texttt{torus\_poly\_degree\_truncation}), every weight component of $f$ with $m > d$ vanishes identically, giving $x \in \bigoplus_{m=0}^d R_m$. The reverse inclusion is Lemma~\ref{lem:mzv-upper} (\texttt{mzv\_volume\_filtration\_exact}).
+
+\emph{Step 3: Exact volume dimension of pure weight-$w$ elements and odd zeta values.}
+If $x \in R_w \setminus \{0\}$, then by directness $x \in \bigoplus_{m=0}^d R_m \iff w \le d$, so $x \in \VV_{d+1} \iff w \le d$ and $\delta(x) = w + 1$ (\texttt{pure\_weight\_exact\_volDim}). In particular $\delta(\pi^s) = s + 1$ and $\delta(\zeta(2j+1)) = 2j + 2$ (\texttt{odd\_zeta\_exact\_volDim}).
+
+\emph{Step 4: Field generation from short weight intervals and odd-zeta field dimension.}
+For $d = 0$, we have $\VV_1 = R_0 = k$, so $\acl_\C(\VV_1) = k = \acl_\C(R_0)$ and the second identity of \eqref{eq:mzv-filt} (together with linear disjointness over $k$) holds trivially. For $d \ge 1$, let $\BB_d \subset \PP$ be the algebraic closure of the field generated by all comparison entries of PG systems whose weights lie in an interval of width at most $2d$; by Lemma~\ref{lem:effective-hodge}, $\acl_\C(\VV_{d+1}) \subseteq \BB_d$. In $M = \MT(P_B)$, define the normal unipotent subgroup $K_d = \{g \in M : (g-1)W_j \subseteq W_{j-2d-1}\ \forall j\}$, whose Lie algebra consists of all weight degrees $\le -2d - 1$ under the weight cocharacter $w(t) = t^{p+q}$. The comparison entries $\sigma[d]$ with column weight minus row weight $\le 2d$ generate exactly $F_d = \acl_\C(\bigcup_{m=0}^d R_m)$ (by Lemma~\ref{lem:path-comp}) and have fibers $K_d$ on $T$, giving $\td_{k(\sigma[d])} k(\sigma) = \dim K_d$. On any enlargement $\widetilde{M}$ by extra systems of weight spread $\le 2d$, the weight-graded surjection $\Lie\widetilde{M} \to \Lie M$ lifts all degrees $\le -2d - 1$ to elements acting as zero on the extra systems (and nilpotent, hence exponentiating into the kernel on extra systems). Thus $\td_{\BB_d} \BB_d(\sigma) = \dim K_d = \td_{F_d} F$, proving linear disjointness of $F$ and $\BB_d$ (hence also $\acl_\C(\VV_{d+1})$) over $F_d$ and establishing the second identity of \eqref{eq:mzv-filt}. Finally, by OpenAI's algebraic independence of odd zeta values \cite[\S5]{OpenAIOddZeta2026} (embedding the MZV algebra into $k[f_2] \otimes \mathrm{Sh}(f_3, f_5, \dots)$ with $\zeta(2j+1) \mapsto f_{2j+1}$ and $\theta^2 = -24\zeta(2)$), $\zeta(2j+1)$ is transcendental over $F_{2j}$, hence transcendental over $\acl_\C(\VV_{2j+1})$, so it requires $2j+2$ dimensions even under arbitrary algebraic field operations.
+\end{proof}
+
+% ==============================================================================
+\section{Effective Mordell--Lang and Polynomial-Time Fixed-Order Skolem}
+\label{sec:mordell-skolem}
+% ==============================================================================
+
+\subsection{Small-Witness Mordell--Lang on Semiabelian Varieties}
+
+Fix a semiabelian variety $G/k$ (an extension $1 \to T \to G \xrightarrow{\pi} A \to 1$ of an abelian variety $A$ by a torus $T \simeq \Gm^t$) with a fixed equivariant projective compactification, and fix $h \ge 0$. Work in a nonprincipal ultrapower (setting~U of \cite{OpenAIZP2026}) at infinite scale $u$ ($g = 0$). Call a positive quantity \emph{small} if it is bounded by $u^{o(1)}$ (note: small integers have small absolute value, whereas low integers have small logarithmic height).
+
+Attach to a moving point $P \in G(k)$ and fixed generators $\gamma_1,\dots,\gamma_h \in G(k)$ the product of $h + 1$ relative path systems $H^1(G, \{0, P\})$ and $H^1(G, \{0, \gamma_i\})$ on the level-four base (with the last $h$ slots fixed), where on the comparison graph the moving path integral vector $\ell(P)$ in a fixed basis of invariant differentials is a chosen logarithm of $P$. Suppose
+\begin{equation}\label{eq:ml-rel}
+  [N]P = \sum_{i=1}^h [a_i]\gamma_i, \qquad M = \max(2, N, |a_1|, \dots, |a_h|), \qquad \log M,\ R(P) \text{ small},
+\end{equation}
+where $R(P)$ measures the radial logarithmic distance of $P$ to the boundary of $G$. Applying \cite[Theorem~7.6(ii)]{OpenAIZP2026} yields a gap representative $q$ on the comparison graph (fixing $[4]P$ and all $\gamma_i$ exactly by gap), with exact low locus $Y$, base low locus $X$ (in the first level slot), and exact low locus $Z = \overline{[4](X)} \subseteq G$ of $P$.
+
+\begin{lemma}[Moving-Path Monodromy Forces a Coset]\label{lem:ml-coset}
+Under \eqref{eq:ml-rel}, $Z$ is a coset $P + J$ of a connected algebraic subgroup $J \subseteq G$.
+\end{lemma}
+\begin{proof}
+In the algebraic frame readings $\sigma^{-1}$ on the marked paths and cycles, the logarithmic relation $N\ell(P) - \sum_i a_i \ell_i - \sum_j m_j \lambda_j = 0$ is low by \eqref{eq:ml-rel} and therefore holds identically on $Y$. A loop on $X^{\mathrm{sm}}$ at the marked point shifts the first-slot path by its image cycle $\eta \in H_1(G, \Z)$ while fixing all cycles and all generator slots. Its monodromy action is a square-zero unipotent shear in $M_X$ \cite[Lemma~6.3]{OpenAIZP2026}, whose one-parameter subgroup has tangent $U \in \Lie(M_X)_\C$. By \cite[Theorem~7.6(ii)]{OpenAIZP2026}, there exists $v \in T_q Y$ with $d\Phi_q(v) = U$. Differentiating the frame identity along $v$ (using $\sigma^{-1} = \Phi^{-1} c(x)^{-1}$ and $\Phi(q) = 1$, where true periods of fixed paths and cycles are constant) gives
+\[
+  d\ell_P(dP(v)) = -\lambda(\eta).
+\]
+Thus the tangent space of $Z$ at $P$ contains the complex span of all loop periods from $X^{\mathrm{sm}}$. Taking boundedly many $s$-fold differences $W - W$ of the smooth image $W$ of $X^{\mathrm{sm}}$ dominates the connected algebraic subgroup $J$ generated by $Z - Z$, so the image of $\pi_1(X^{\mathrm{sm}})$ generates a finite-index subgroup of $H_1(J, \Z)$, whose periods span $\Lie(J)$ over $\C$. Hence $\dim Z = \dim X \ge \dim J$ while $Z \subseteq P + J$, proving $Z = P + J$.
+\end{proof}
+
+\begin{lemma}[Subgroup Degree, Cycle Basis, and Low Equations]\label{lem:ml-subgroup}
+\begin{enumerate}[label=\textup{(\roman*)}, leftmargin=2.2em, itemsep=2pt]
+  \item If a connected algebraic subgroup $H \subseteq G$ has degree $\le D$, then $H_1(H, \Z)$ admits a basis in a fixed basis of $H_1(G, \Z)$ with coordinates $\le (2+D)^{O(1)}$; in particular there are at most $(2+D)^{O(1)}$ such subgroups, and if $D$ is small then $H$ is low (by linear interpolation on $H[m]$ for $m = (2+D)^{O(1)}$).
+  \item If $C = P + H$ is a maximal coset in $V$, then $\deg H$ is polynomially bounded in the degrees defining $V$, and if $V$ is low then both $H$ and $V_H = \{x \in G : x + H \subseteq V\}$ are low.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) Write $T_H = (T \cap H)^0$ and $A_H = \pi(H)$. Their degrees and $|\pi_0(T \cap H)|$ are polynomially bounded in $D$ by B\'ezout; maximal minors of the period lattice of $T_H$ and the K\"ahler covolume of $A_H$ are polynomially bounded in $D$, giving polynomially bounded bases by Minkowski reduction and Hermite normal form. Horizontal lifts from $\Lie(A)$ to the complex part $L_G \cap i L_G$ of the real period span $L_G$ yield polynomially bounded integral lifts in $H_1(H, \Z)$. For $m = (2+D)^{O(1)}$ sufficiently large, any proper degree-$\le D$ subvariety $W \subsetneq H$ containing $H[m]$ would produce $J = \bigcap_{a \in H[m]}(W+a)$ of polynomially bounded degree (by uniform affine B\'ezout) whose component stabilizer has strictly smaller lattice rank and hence $< |H[m]|$ points of $H[m]$, contradicting the component bound. Since $G[m]$ has low coordinates when $D$ is small (by $O(\log m)$-depth doubling), linear interpolation on $H[m]$ gives low defining equations for $H$.
+
+(ii) Apply the uniform intersection degree bound to $W = \bigcap_{h \in H}(V - h)$, pick an irreducible component through $P$ (whose stabilizer identity component is $H$ by maximality), and apply (i) and elimination \cite[Lemma~7.2]{OpenAIZP2026}.
+\end{proof}
+
+\begin{lemma}[Small Integral Witnesses via Small Generic Hodge Vectors]\label{lem:ml-integral}
+Under \eqref{eq:ml-rel}, the coset $Z = P + J$ contains a point $P'$ satisfying $[N']P' = \sum_{i=1}^h [a'_i]\gamma_i$ with small integers $N' \ge 1$ and $a'_i$, preserving $N' = 1$ if initially $N = 1$ (and preserving any small integral linear constraints on $(N, a_1,\dots,a_h)$).
+\end{lemma}
+\begin{proof}
+Let $W = H_1(G, \Q)$, $W_J = H_1(J, \Q)$, and $E_i$ be the relative homology dual to slot $i$ ($0 \le i \le h$). On $X^{\mathrm{sm}}$, form the quotient representation $E = (\bigoplus_{i=0}^h E_i) / \{(w_i) \in W^{h+1} : \sum_i w_i \in W_J\}$ of $M_X$. A rational vector in $E$ with boundary components $b_i$ and cycle correction $w \in W$ has Hodge type $(0,0)$ if and only if it annihilates $F^1$ (invariant differentials killing $\Lie(J)$), i.e., $\sum_{i=0}^h b_i \ell_i + \lambda(w) \in \Lie(J)$. The relation vector $b = (N, -a_1,\dots,-a_h)$ satisfies this condition on the entire universal cover of $X^{\mathrm{sm}}$ (as $P$ moves inside $P + J$ and periods of $G/J$ are discrete), hence is fixed by $M_X$.
+
+By \cite[Theorem~7.6(i), Lemma~6.1]{OpenAIZP2026}, the generic Hodge vectors detecting $M_X$ have small rational bases, so $\Lie(M_X)$ has a small rational basis. Since $M_X$ is connected, $M_X$-invariance on $E$ is a bounded-size rational linear system in $(b, w)$ with small numerators and denominators (using the small basis of $W_J$ from Lemma~\ref{lem:ml-subgroup}). Clearing denominators gives an integral linear system of bounded size and small coefficient magnitude $L$ possessing the integral solution $(N, -a_1,\dots,-a_h, w)$ with $b_0 > 0$. Solving for pivot variables via a nonzero minor of determinant $d \le (2+L)^{O(1)}$ and reducing free variables modulo $d$ (plus adding a small positive multiple of a homogeneous kernel vector with $b_0 > 0$ if $b_0$ is not pinned to $1$) yields a small integral solution $(N', -a'_1,\dots,-a'_h, w')$ with $N' \ge 1$ (and $N' = 1$ if $N = 1$). Then $[N']P - \sum_i [a'_i]\gamma_i \in J$; since $[N'] : J \to J$ is surjective, translating $P$ within $P + J$ makes the equality exact.
+\end{proof}
+
+\begin{lemma}[Eliminating Large Radial Coordinates]\label{lem:ml-radial}
+Assume \eqref{eq:ml-rel} without assuming $R(P)$ is small, and let $U \subseteq G$ be a low closed set containing $P$ (of standard bounded degree if $G$ is nonsplit). Then there is a coset through $P$ contained in $U$ having a small integer witness as in Lemma~\ref{lem:ml-integral}.
+\end{lemma}
+\begin{proof}
+Trivialize the torus torsor $G \to A$ over a finite cover of $A$ by relatively compact charts, writing equations of $U$ at $x = \pi(P)$ as $F = \sum_m f_m(x) z^m$ with $z \in (\C^\times)^t$. Let $D_{\mathrm{eq}}$ bound the exponent differences of $F$ (standard in the nonsplit case, small in the split case), and let $I \subseteq \Z^t$ be the saturation of the internal sublattice generated by $\{m \in \Z^t : |m| \le D_{\mathrm{eq}},\ |m \cdot \log|z|| \text{ is small}\}$; in fixed dimension $t$, $I$ has a standard (resp.\ small) basis, and any two exponents $m_1 \not\equiv m_2 \pmod I$ appearing in $F$ have $|(m_1 - m_2)\cdot\log|z||$ non-small. Let $\rho : G \to G'$ be the quotient by the connected subtorus killed by $I$. Then $P' = \rho(P)$ has small radial bound $R(P')$, and grouping exponents modulo $I$ writes $F(P) = \sum_j z^{m_j} F_j(P')$. By gap at the moderate point $P'$, every nonzero $F_j(P')$ has moderate inverse, so distinct nonzero summands have $\log|\cdot|$ separated by more than every small number; the largest summand would dominate the sum unless every $F_j(P') = 0$. By Lemma~\ref{lem:ml-coset}, the exact low locus $Z'$ of $P'$ is a coset on which every $F_j$ vanishes, so $\rho^{-1}(Z') \subseteq U$ is a coset through $P$ (since $\ker\rho$ is connected), and the small witness on $Z'$ from Lemma~\ref{lem:ml-integral} lifts to $\rho^{-1}(Z')$ by surjectivity of $[N']$ on $\ker\rho$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:mordell-skolem}(i)]
+If the witness exponent $C$ failed to exist, take counterexamples $(V_j, \gamma^{(j)}, P_j + H_j)$ for $j = 1, 2, \dots$ with maximal cosets whose minimal witness magnitude $M_j$ satisfies $M_j > B_j^j$. Pass to a nonprincipal ultrapower and set the scale $u = M$. Then $B$ and $\log M$ are small, all input data are low, and Lemma~\ref{lem:ml-subgroup}(ii) makes $H$ and $U = V_H$ low. Lemma~\ref{lem:ml-radial} produces a coset $C' \subseteq V_H$ through $P$ with a small witness; then $C' + H \subseteq V$ is a coset containing $P + H$, forcing $C' \subseteq P + H$ by maximality and contradicting minimality of $M = u$.
+\end{proof}
+
+\subsection{Polynomial-Time Fixed-Order Skolem and Proof of Theorem~\ref{thm:mordell-skolem}(ii)}
+
+\begin{lemma}[Univariate Coset-Cover Dichotomy]\label{lem:skolem-univ}
+Fix $d \ge 1$ and let $F(X, T)$ be a Laurent polynomial in $d$ torus coordinates $X \in \Gm^d$ and polynomial in $T$, with $\alpha \in \Gm^d(k)$ and total budget $B \ge 2$. Write $F(\alpha^n, n) = \sum_{j=1}^k c_j(n)\beta_j^n$, and group the terms into equivalence classes where $\beta_j/\beta_\ell$ is a root of unity. Then there is a constant $C'$ depending only on $d$ such that for every $n \in \N$ with $F(\alpha^n, n) = 0$, either $n \le B^{C'}$ or every root-of-unity class sum vanishes separately at $n$.
+\end{lemma}
+\begin{proof}
+At a zero $n \in \N$, freeze $T = n$ and apply Theorem~\ref{thm:mordell-skolem}(i) on $\Gm^d$ with the single generator $\alpha$; the frozen equation has budget $(B + \log(2+n))^{O_d(1)}$. The maximal torus coset in the frozen zero set through $\alpha^n$ contains a witness $\alpha^m$ with $|m| \le (B + \log(2+n))^C$. If $m = n$, then $n \le (B + \log(2+n))^C$, forcing $n \le B^{C'}$ for a larger constant $C'$. Otherwise $w = m - n \neq 0$, and the coset contains $\alpha^{n + tw}$ for every $t \in \Z$, giving
+\[
+  \sum_{j=1}^k \big(c_j(n)\beta_j^n\big)\big(\beta_j^w\big)^t = 0 \qquad (t \in \Z).
+\]
+By Vandermonde cancellation (formalized from scratch in \texttt{vandermonde\_exp\_cancellation} and \texttt{vandermonde\_torsion\_class\_cancellation}), every block of terms with equal $\beta_j^w$ sums to zero. Because $\beta_j^w = \beta_\ell^w$ implies $(\beta_j/\beta_\ell)^w = 1$ (a root of unity), these blocks refine the root-of-unity classes, so every class sum vanishes separately at $n$ (\texttt{skolem\_univariate\_coset\_dichotomy}).
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:mordell-skolem}(ii)]
+Fix the recurrence order $D \ge 1$. For $n \ge D$, terms from characteristic root $0$ vanish, and putting the companion matrix in Jordan form computes in deterministic polynomial bit time the exponential-polynomial expansion
+\[
+  u_n = \sum_{j=1}^k c_j(n)\beta_j^n \qquad (n \ge D)
+\]
+over the splitting field $K/\Q$ of degree $\le D!$, with nonzero roots $\beta_j \in K^\times$ and polynomials $c_j \in K[T]$ of degree $< D$ and polynomial logarithmic height. Let $q \le 2(D!)^2$ be the order of the finite cyclic group of roots of unity in $K$ (since $\varphi(q) \ge \sqrt{q/2}$), so $\beta_j/\beta_\ell$ is a root of unity if and only if $\beta_j^q = \beta_\ell^q$.
+
+On each residue class $n \equiv a \pmod q$ ($0 \le a < q$) and each torsion class $C(v) = \{j : \beta_j^q = v\}$, writing $n = q r + a$ factors the class sum as (formalized in \texttt{torsion\_class\_sum\_eq\_residue\_poly})
+\[
+  \sum_{j \in C(v)} c_j(n)\beta_j^n = v^r\, P_{v,a}(n), \qquad P_{v,a}(T) = \sum_{j \in C(v)} \beta_j^a c_j(T) \in K[T].
+\]
+Let $A_{\mathrm{per}} \subseteq \{0,\dots,q-1\}$ be the set of residue classes $a$ for which $P_{v,a} \equiv 0$ for every active class $v$. Then every $n \ge D$ with $n \equiv a \pmod q$ ($a \in A_{\mathrm{per}}$) satisfies $u_n = 0$. For any $a \notin A_{\mathrm{per}}$, pick an active $v$ with $P_{v,a} \neq 0$; by Lemma~\ref{lem:skolem-univ}, every zero $n \ge D$ with $n \equiv a \pmod q$ either satisfies $n \le B^{C'}$ or is a nonnegative integer root of the nonzero polynomial $P_{v,a}(T)$ (computable in binary in polynomial bit time by exact univariate factorization over $K$). Testing the finitely many indices $n < \max(D, B^{C'}+1)$ directly by the recurrence (with polynomial bit growth) decides all small zeros; for each candidate nonnegative integer root $n > B^{C'}$ ($n \ge D$, $n \equiv a \pmod q$) of $P_{v,a}(T)$—whose magnitude may be exponential in $B$ even though its bit-length is $\operatorname{poly}(B)$—Lemma~\ref{lem:skolem-univ} implies that $u_n = 0$ if and only if $P_{v',a}(n) = 0$ for every active torsion class $v'$, which is checked in deterministic polynomial bit time by evaluating the finitely many constant-degree polynomials $P_{v',a}$ at $n$ without computing $u_n$. Combining these yields the exact finite isolated zero set $F_{\mathrm{iso}}$ satisfying
+\[
+  \{n \in \N : u_n = 0\} = F_{\mathrm{iso}} \cup \bigcup_{a \in A_{\mathrm{per}}} \{n \in \N : n \ge D,\ n \equiv a \pmod q\}
+\]
+(formalized in \texttt{skolem\_complete\_zero\_set\_decomposition} and \texttt{skolem\_zero\_existence\_iff}). When all nonzero roots are simple ($\deg c_j = 0$), every $P_{v,a}$ is constant, so no nonzero $P_{v,a}$ has any root and every isolated zero beyond $D$ obeys $n \le B^{C'}$ (\texttt{skolem\_simple\_roots\_bounded\_isolated}).
+\end{proof}
+
+\begin{remark}[Semisimple Commuting Incidence vs.\ Nilpotent Layer One]\label{rem:reachability}
+Theorem~\ref{thm:mordell-skolem}(i) similarly decides exact algebraic incidence $A_1^{n_1}\cdots A_s^{n_s}v \in V$ ($n \in \N^s$) in deterministic polynomial bit time for fixed dimension and generator count whenever $A_1,\dots,A_s$ are commuting \emph{semisimple} rational matrices (combining simultaneous diagonalization, polynomial-time multiplicative relation lattices, residue-class reduction mod $q$, and Lenstra's fixed-dimensional integer programming \cite{Lenstra1983}). Remarkably, semisimplicity is sharp: adding a single square-zero nilpotent layer (commuting $2 \times 2$ blocks $\lambda_i(I + a_i E_{12})$) makes exact hyperplane incidence recursively enumerable complete via Davis--Putnam--Robinson--Matiyasevich \cite{Matiyasevich1970}, using the affine-exponential multiplication gate $2^w - 1 = (2^t - 1)(x + q(2^t-1))$, $x, w \le 2^t - 2$.
+\end{remark}
+
+% ==============================================================================
+\section{Formal Verification in Lean~4.36.0}
+\label{sec:lean}
+% ==============================================================================
+
+The accompanying standalone Lean~4.36.0 + Mathlib~v4.36.0 formalization in \nolinkurl{Lean/PeriodsTranscendenceAndOrbits.lean} machine-checks the downstream algebraic, number-theoretic, and combinatorial reductions across all five pillars with zero \texttt{sorry}, zero \texttt{native\_decide}, and zero custom axioms. Rather than formalizing mixed Hodge theory, resolution of singularities, nonstandard comparison orbits, or Turing-machine complexity in Lean, the formalization packages the paper's geometric, Hodge-theoretic, and comparison-orbit theorems (proved in Sections~2--6 from OpenAI's December~11, 2026 preprints \cite{OpenAIZP2026,OpenAISchanuel2026,OpenAIOddZeta2026}) inside five explicit typed hypothesis structures (\nolinkurl{RelativeSchanuelModel}, \nolinkurl{CMGammaPeriodModel}, \nolinkurl{MZVWeightModel}, \nolinkurl{EffectiveZilberPinkPeriodOracle}, and \nolinkurl{EffectiveMordellLangRecurrenceModel}) and verifies all downstream deductions conditionally on them. Verification is reproduced from a clean clone of the release package by running \nolinkurl{bash scripts/verify.sh}, which checks the file manifest, fetches the pinned Mathlib cache, runs \texttt{lake build}, executes \nolinkurl{Lean/Audit.lean}, and compares the \texttt{\#print axioms} output against \nolinkurl{Lean/AXIOM-AUDIT.txt}, confirming that all 36 audited declarations depend solely on the standard Lean axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Paper Result} & \textbf{Lean~4.36.0 Declaration (\texttt{PeriodsTranscendenceAndOrbits.*})} \\
+\midrule
+Theorem~\ref{thm:decision} (Zero-test equivalence \eqref{eq:zero-test}) & \nolinkurl{effective_diophantine_zero_test}, \nolinkurl{period_ideal_membership_iff_zero_test} \\
+Theorem~\ref{thm:decision} (Exact radical recovery of $I(a)$) & \nolinkurl{period_ideal_exact_recovery} \\
+Corollary~\ref{cor:decision-obs} (Effective period separation) & \nolinkurl{distinct_periods_effective_gap} \\
+Theorem~\ref{thm:rel-schanuel} (Algebraic-log $\Q$-space $\LL$ \& tuple indep.) & \nolinkurl{algLogSubmodule}, \nolinkurl{relative_schanuel_tuple_indep}, \nolinkurl{exp_of_periods_indep} \\
+Theorem~\ref{thm:rel-schanuel}(i)--(ii) ($z,e^z\in\PP\iff z\in\LL$; $e\notin\PP$) & \nolinkurl{relative_schanuel_one_iff}, \nolinkurl{exp_one_transcendental_over_periods} \\
+Theorem~\ref{thm:rel-schanuel}(iii) ($\{e,e^\pi,\log\pi,\pi^e\}$ indep.\ over $\PP$) & \nolinkurl{four_constants_indep_over_periods} \\
+Theorem~\ref{thm:gamma} (Gamma profile \& exact denom.\ $= b$) & \nolinkurl{gammaProfile}, \nolinkurl{single_gamma_profile_mul_int_iff}, \nolinkurl{single_gamma_min_denom_eq} \\
+Theorem~\ref{thm:gamma}(iii) ($[F(\Gamma(a/b)):F]=b$, $\delta(\Gamma(a/b)^b)=b$) & \nolinkurl{gamma_reduced_exact_degree_and_nonperiod}, \nolinkurl{gamma_reduced_power_volDim} \\
+Theorem~\ref{thm:gamma}(iii) ($\sqrt{\pi}$, $\Gamma(1/3)$, $\Gamma(1/4)$, $\Gamma(1/3)^3/\pi$) & \nolinkurl{concrete_gamma_degrees}, \nolinkurl{gamma_third_cube_div_pi} \\
+Theorem~\ref{thm:gamma}(iv) ($\prod\Gamma(x_j)\in\KK\iff\sum x_j\in\Z$) & \nolinkurl{gamma_product_nonneg_int_iff}, \nolinkurl{gamma_product_period_iff} \\
+Theorem~\ref{thm:mzv}(i) (Direct weight grading $R=\bigoplus R_m$) & \nolinkurl{torus_weight_iSupIndep}, \nolinkurl{mzv_weight_direct} \\
+Theorem~\ref{thm:mzv}(ii) (Exact filtration \& $1/\pi\notin\KK$) & \nolinkurl{torus_poly_degree_truncation}, \nolinkurl{laurent_neg_power_elimination}, \nolinkurl{mzv_volume_filtration_exact}, \nolinkurl{inv_pi_not_ordinary_period} \\
+Theorem~\ref{thm:mzv}(iii) (Pure weight $w+1$ \& $\zeta(2j+1)$ dim.\ $2j+2$) & \nolinkurl{pure_weight_exact_volDim}, \nolinkurl{odd_zeta_exact_volDim} \\
+Lemma~\ref{lem:skolem-univ} (Vandermonde \& coset dichotomy) & \nolinkurl{vandermonde_exp_cancellation}, \nolinkurl{vandermonde_torsion_class_cancellation}, \nolinkurl{skolem_univariate_coset_dichotomy} \\
+Theorem~\ref{thm:mordell-skolem}(ii) (Complete Skolem zero-set \& decidability) & \nolinkurl{torsion_class_sum_eq_residue_poly}, \nolinkurl{skolem_complete_zero_set_decomposition}, \nolinkurl{skolem_zero_existence_iff}, \nolinkurl{skolem_simple_roots_bounded_isolated} \\
+\bottomrule
+\end{tabularx}
+\caption{Crosswalk between numbered results in this paper and verified Lean~4.36.0 declarations.}
+\end{table}
+
+% ==============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{OpenAIZP2026}
+OpenAI,
+\emph{Effective Zilber--Pink for mixed Shimura varieties},
+December~11, 2026,
+\url{https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Effective-Zilber-Pink-for-mixed-Shimura-varieties-December-11-2026/paper.pdf}.
+
+\bibitem{OpenAISchanuel2026}
+OpenAI,
+\emph{Schanuel's conjecture},
+December~11, 2026,
+\url{https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Schanuels-conjecture-December-11-2026/paper.pdf}.
+
+\bibitem{OpenAIOddZeta2026}
+OpenAI,
+\emph{Algebraic independence of odd zeta values},
+December~11, 2026,
+\url{https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Algebraic-independence-of-odd-zeta-values-December-11-2026/paper.pdf}.
+
+\bibitem{KZ}
+M.~Kontsevich and D.~Zagier,
+\emph{Periods},
+in \emph{Mathematics Unlimited---2001 and Beyond}, Springer-Verlag, Berlin, 2001, 771--808.
+
+\bibitem{Hironaka1964}
+H.~Hironaka,
+\emph{Resolution of singularities of an algebraic variety over a field of characteristic zero, I--II},
+Annals of Mathematics (2) \textbf{79} (1964), 109--326.
+
+\bibitem{OhmotoShiota2017}
+T.~Ohmoto and M.~Shiota,
+\emph{$C^1$-triangulations of semialgebraic sets},
+Journal of Topology \textbf{10} (2017), 765--775.
+
+\bibitem{Ax1971}
+J.~Ax,
+\emph{On Schanuel's conjectures},
+Annals of Mathematics (2) \textbf{93} (1971), 252--268.
+
+\bibitem{Kirby2009}
+J.~Kirby,
+\emph{Exponential algebraicity in exponential fields},
+Bulletin of the London Mathematical Society \textbf{42} (2010), 879--890.
+
+\bibitem{CHH2020}
+J.~Commelin, P.~Habegger, and A.~Huber,
+\emph{Exponential periods and o-minimality},
+arXiv:2007.08280 (2020).
+
+\bibitem{DG2004}
+P.~Deligne and A.~B.~Goncharov,
+\emph{Groupes fondamentaux motiviques de Tate mixte},
+Annales Scientifiques de l'\'Ecole Normale Sup\'erieure (4) \textbf{38} (2005), 1--56.
+
+\bibitem{ChowlaSelberg1967}
+S.~Chowla and A.~Selberg,
+\emph{On Epstein's zeta-function},
+Journal f\"ur die reine und angewandte Mathematik \textbf{227} (1967), 86--110.
+
+\bibitem{Rohrlich1977}
+D.~E.~Rohrlich,
+\emph{Points at infinity on the Fermat curves},
+Inventiones Mathematicae \textbf{39} (1977), 95--127.
+
+\bibitem{SkolemMahlerLech}
+C.~Lech,
+\emph{A note on recurring series},
+Arkiv f\"or Matematik \textbf{2} (1953), 417--421; building on T.~Skolem (1934) and K.~Mahler (1935).
+
+\bibitem{Faltings1994}
+G.~Faltings,
+\emph{The general case of S.~Lang's conjecture},
+in \emph{Barsotti Symposium in Algebraic Geometry}, Perspectives in Mathematics \textbf{15}, Academic Press, 1994, 175--182.
+
+\bibitem{Vojta1996}
+P.~Vojta,
+\emph{Integral points on subvarieties of semiabelian varieties, I},
+Inventiones Mathematicae \textbf{126} (1996), 133--181.
+
+\bibitem{Lenstra1983}
+H.~W.~Lenstra, Jr.,
+\emph{Integer programming with a fixed number of variables},
+Mathematics of Operations Research \textbf{8} (1983), 538--548.
+
+\bibitem{Matiyasevich1970}
+Yu.~V.~Matiyasevich,
+\emph{Enumerable sets are Diophantine},
+Doklady Akademii Nauk SSSR \textbf{191} (1970), 279--282.
+
+\end{thebibliography}
+
+\end{document}
