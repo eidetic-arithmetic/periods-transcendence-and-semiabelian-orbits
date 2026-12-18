@@ -3,10 +3,15 @@ import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.RingTheory.AlgebraicIndependent.TranscendenceBasis
+import Mathlib.RingTheory.Derivation.Basic
 import Mathlib.RingTheory.MvPolynomial.Basic
 import Mathlib.RingTheory.Ideal.Operations
 import Mathlib.RingTheory.ZMod
 import Mathlib.Algebra.Field.ZMod
+import Mathlib.LinearAlgebra.Vandermonde
+import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
+import Mathlib.LinearAlgebra.Matrix.Block
+import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import Mathlib.Data.Rat.Floor
 import Mathlib.Data.Int.GCD
 import Mathlib.Order.CompleteLattice.Basic
@@ -16,14 +21,23 @@ import Mathlib.Tactic
 # Period Algorithms, Relative Schanuel, Exact Gamma Degrees, MZV Weight Grading,
 # and Effective Mordell–Lang / Fixed-Order Skolem
 
-This module provides a Lean 4.36.0 + Mathlib v4.36.0 formalization of the downstream algebraic,
-number-theoretic, and combinatorial reductions across all five pillars of *Period
-Algorithms, Relative Schanuel, Exact Gamma Degrees, MZV Weight Grading, and Effective
-Semiabelian Orbits*:
+This module provides a Lean 4.36.0 + Mathlib v4.36.0 formalization of the algebraic,
+differential-algebraic, number-theoretic, and combinatorial proofs and downstream reductions across
+all five pillars of *Period Algorithms, Relative Schanuel, Exact Gamma Degrees, MZV Weight Grading,
+and Effective Semiabelian Orbits*:
 
 1. **Stage 1 — Relative Schanuel over the Period Field `𝒫`:**
    - Explicit `ℚ`-subspace `algLogSubmodule : Submodule ℚ ℂ` of algebraic logarithms
      `ℒ = {z ∈ ℂ | IsAlgebraic ℚ (Complex.exp z)}`;
+   - Concrete differential-algebraic engine for the minimal-counterexample proof of Theorem 1.2:
+     derivation constant subfields (`derivationConstField`, `commonConstField`), exponential
+     power-product derivation rule (`derivation_zpow_exp_rule`), injectivity of evaluation on
+     `z₁, …, zₙ` for derivations killing `dz_j - dy_j/y_j` (`expDiffEval_injective`), exact
+     linear-algebraic dimension bound `b + dim_F(ker Φ) ≤ n` and `b < n`
+     (`derivation_kernel_constant_dim_le`, `derivation_kernel_constant_dim_lt`), minimal-counterexample
+     transcendence-degree arithmetic (`minimal_counterexample_trdeg_arithmetic`), and the full
+     inductive proof of the Relative Schanuel rank inequality (`RelativeSchanuelModel.relative_schanuel`)
+     from ONLY Ax–Kirby and Lemma 3.3 isolation comparison (rather than assuming the rank inequality);
    - Exact one-variable characterization `z ∈ 𝒫 ∧ exp z ∈ 𝒫 ↔ z ∈ ℒ`;
    - Transcendence of `e` over all ordinary periods (`Transcendental 𝒫 (Complex.exp 1)`, `e ∉ 𝒫`);
    - General `n`-tuple transcendence-basis extraction (`relative_schanuel_tuple_indep`);
@@ -33,12 +47,19 @@ Semiabelian Orbits*:
    - Exact rational fractional-part profile `f(u) = q₀ + ∑ q_j (1 - {u x_j})` for `u ∈ (ℤ/Nℤ)ˣ`;
    - Congruence invariance mod `N`, exact integrality characterization `m f ∈ ℤ^G ↔ b ∣ m`,
      and exact minimum denominator `sInf {m > 0 | m f ∈ ℤ^G} = b`;
+   - Concrete unconditional profile verifications for `Γ(1/4)^2 / √π` on `(ℤ/4ℤ)ˣ` (`(1, 0)`) and
+     `Γ(1/3)^3 / π` on `(ℤ/12ℤ)ˣ` (`(1, 0, 1, 0)`);
    - Deduction that no `Γ(a/b)` (`b ≥ 2`, `gcd(a,b) = 1`) is an ordinary period, `[F(Γ(a/b)):F] = b`,
      and `volDim (Γ(a/b)^b) = b`;
    - Concrete verifications for `√π = Γ(1/2)` (deg 2), `Γ(1/3)` (deg 3, plus `Γ(1/3)^3/π` vs
-     `Γ(1/3)^3/π^2`), `Γ(1/4)` (deg 4), and `∏ Γ(x_j) ∈ 𝒦 ↔ ∑ x_j ∈ ℤ`.
+     `Γ(1/3)^3/π^2`), `Γ(1/4)` (deg 4), `Γ(1/4)^2/√π` (`volDim = 2`), and
+     `∏ Γ(x_j) ∈ 𝒦 ↔ ∑ x_j ∈ ℤ`.
 
 3. **Stage 3 — Goncharov–Zagier MZV Direct Weight Grading & Exact Volume Dimension:**
+   - Concrete Lemma 5.1 upper-triangular path-comparison matrix determinant (`mzv_path_matrix_det`),
+     multiplicative closure of weight-adapted upper-triangular matrices
+     (`mzv_normalized_upper_tri_weight_closed`), and exact MZV weight-filtration degree bound
+     (`mzv_weight_filtration_degree_bound`);
    - From-scratch eigenvalue-peeling proof (`torus_weight_iSupIndep`) that any torus action
      `ρ(t) · r_m = t^m r_m` in characteristic zero forces the weight sum `∑ R_m` to be strictly
      direct (`iSupIndep R`);
@@ -54,15 +75,20 @@ Semiabelian Orbits*:
    - Exact recovery of the prime vanishing ideal `ker(eval a)` as the radical of the filtered finite
      superset, plus effective separation `‖a₁ - a₂‖ ≥ exp(-B^c)` for distinct periods.
 
-5. **Stage 5 — Effective Mordell–Lang & Polynomial-Time Fixed-Order Skolem:**
-   - From-scratch Vandermonde cancellation theorem (`vandermonde_exp_cancellation`) and
-     torsion-class refinement (`vandermonde_torsion_class_cancellation`);
+5. **Stage 5 — Effective Mordell–Lang, Polynomial-Time Fixed-Order Skolem, & Nilpotent Layer Algebra:**
+   - Concrete finite-window Vandermonde cancellation via `Matrix.det_vandermonde`
+     (`vandermonde_finite_cancellation`), from-scratch exponential-sum Vandermonde cancellation
+     (`vandermonde_exp_cancellation`), and torsion-class refinement
+     (`vandermonde_torsion_class_cancellation`);
    - Effective Mordell–Lang coset-cover dichotomy (`skolem_univariate_coset_dichotomy`);
    - Complete zero-set decomposition into a finite set `F_iso` of isolated zeros plus finitely many
-     arithmetic progressions `A_per`, exact decidability, and polynomial index bound for simple roots.
+     arithmetic progressions `A_per`, exact decidability, and polynomial index bound for simple roots;
+   - Concrete Remark 6.6(b) square-zero nilpotent layer matrix algebra (`nilpotentE12_sq`,
+     `nilpotent_unipotent_mul`, `nilpotentBlock_mul`, `nilpotentBlock_pow`,
+     `nilpotent_layer_affine_eval`, `nilpotent_direct_sum_hyperplane_eval`).
 
 Zero `sorry`, zero `native_decide`, zero custom `axiom`s. The paper's geometric,
-Hodge-theoretic, and comparison-orbit theorems (proved in Sections 2–6 from OpenAI's preprints,
+Hodge-theoretic, and comparison-orbit inputs (proved in Sections 2–6 from OpenAI's preprints,
 rather than formalizing mixed Hodge theory or Turing-machine complexity directly in Lean) are
 packaged in five explicit typed hypothesis structures (`RelativeSchanuelModel`,
 `CMGammaPeriodModel`, `MZVWeightModel`, `EffectiveZilberPinkPeriodOracle`,
@@ -143,11 +169,409 @@ def algLogSubmodule : Submodule ℚ ℂ where
 lemma mem_algLogSubmodule_iff (z : ℂ) :
     z ∈ algLogSubmodule ↔ IsAlgebraic ℚ (Complex.exp z) := Iff.rfl
 
+/-- The intermediate field of constants `{x ∈ F | D x = 0}` of a `P`-derivation `D : Derivation P F F`. -/
+def derivationConstField {P F : Type*} [Field P] [Field F] [Algebra P F]
+    (D : Derivation P F F) : IntermediateField P F where
+  carrier := {x : F | D x = 0}
+  mul_mem' := by
+    intro x y hx hy
+    change D (x * y) = 0
+    rw [D.leibniz, hx, hy, smul_zero, smul_zero, add_zero]
+  one_mem' := by
+    change D 1 = 0
+    exact D.map_one_eq_zero
+  add_mem' := by
+    intro x y hx hy
+    change D (x + y) = 0
+    rw [map_add, hx, hy, add_zero]
+  zero_mem' := by
+    change D 0 = 0
+    exact map_zero D
+  algebraMap_mem' := by
+    intro p
+    change D (algebraMap P F p) = 0
+    exact D.map_algebraMap p
+  inv_mem' := by
+    intro x hx
+    change D x⁻¹ = 0
+    by_cases hx0 : x = 0
+    · rw [hx0, inv_zero, map_zero]
+    · have h1 : D (x * x⁻¹) = 0 := by rw [mul_inv_cancel₀ hx0, D.map_one_eq_zero]
+      rw [D.leibniz, hx, smul_zero, add_zero, smul_eq_mul] at h1
+      exact (mul_eq_zero.1 h1).resolve_left hx0
+
+/-- Common field of constants `⋂_{D ∈ V} ker(D)` of an `F`-subspace of `P`-derivations `V`. -/
+def commonConstField {P F : Type*} [Field P] [Field F] [Algebra P F]
+    (V : Submodule F (Derivation P F F)) : IntermediateField P F where
+  carrier := {x : F | ∀ D ∈ V, D x = 0}
+  mul_mem' := fun {_x _y} hx hy D hD => (derivationConstField D).mul_mem (hx D hD) (hy D hD)
+  one_mem' := fun D _ => (derivationConstField D).one_mem
+  add_mem' := fun {_x _y} hx hy D hD => (derivationConstField D).add_mem (hx D hD) (hy D hD)
+  zero_mem' := fun D _ => (derivationConstField D).zero_mem
+  algebraMap_mem' := fun p D _ => (derivationConstField D).algebraMap_mem p
+  inv_mem' := fun {_x} hx D hD => (derivationConstField D).inv_mem (hx D hD)
+
+lemma mem_commonConstField_iff {P F : Type*} [Field P] [Field F] [Algebra P F]
+    (V : Submodule F (Derivation P F F)) (x : F) :
+    x ∈ commonConstField V ↔ ∀ D ∈ V, D x = 0 := Iff.rfl
+
+/-- **Logarithmic-Derivative Product Rule for `P`-Derivations (Unconditional).**
+If a `P`-derivation `D : Derivation P F F` satisfies the exponential differential equations
+`D (y j) = y j * D (z j)` with `y j ≠ 0` for all `j : Fin n`, then for every integer vector
+`m : Fin n → ℤ`, `D (∏ j, y j ^ (m j)) = (∏ j, y j ^ (m j)) * D (∑ j, (m j : F) * z j)`.
+In particular, whenever `∑ m_j z_j ∈ ker(D)`, the corresponding exponential product
+`∏ y_j^{m_j}` also lies in `ker(D)`! -/
+theorem derivation_zpow_exp_rule {P F : Type*} [Field P] [Field F] [Algebra P F]
+    {n : ℕ} (D : Derivation P F F) (z y : Fin n → F)
+    (hy_ne : ∀ j, y j ≠ 0) (hexp : ∀ j, D (y j) = y j * D (z j)) (m : Fin n → ℤ) :
+    D (∏ j : Fin n, (y j) ^ (m j)) =
+      (∏ j : Fin n, (y j) ^ (m j)) * D (∑ j : Fin n, (m j : F) * z j) := by
+  have hzpow : ∀ j : Fin n, D ((y j) ^ (m j)) = (y j) ^ (m j) * ((m j : F) * D (z j)) := by
+    intro j
+    have hyj := hy_ne j
+    have hpow_nat : ∀ k : ℕ, D ((y j) ^ k) = (y j) ^ k * ((k : F) * D (z j)) := by
+      intro k
+      induction k with
+      | zero => simp [D.map_one_eq_zero]
+      | succ k ih =>
+        rw [pow_succ, D.leibniz, ih, hexp j, smul_eq_mul, smul_eq_mul]
+        push_cast
+        ring
+    cases hmj : m j with
+    | ofNat k =>
+      simp only [Int.ofNat_eq_natCast, zpow_natCast, Int.cast_natCast]
+      exact hpow_nat k
+    | negSucc k =>
+      have hk_ne : (y j) ^ (k + 1) ≠ 0 := pow_ne_zero (k + 1) hyj
+      have hprod : D ((y j) ^ (k + 1) * ((y j) ^ (k + 1))⁻¹) = 0 := by
+        rw [mul_inv_cancel₀ hk_ne, D.map_one_eq_zero]
+      rw [D.leibniz, hpow_nat (k + 1), smul_eq_mul, smul_eq_mul] at hprod
+      have hinv : D (((y j) ^ (k + 1))⁻¹) =
+          -(((y j) ^ (k + 1))⁻¹ * (((k + 1 : ℕ) : F) * D (z j))) := by
+        have hstep : (y j) ^ (k + 1) * D (((y j) ^ (k + 1))⁻¹) =
+            -((y j) ^ (k + 1) * (((y j) ^ (k + 1))⁻¹ * (((k + 1 : ℕ) : F) * D (z j)))) := by
+          have h1 : ((y j) ^ (k + 1))⁻¹ * ((y j) ^ (k + 1) * (((k + 1 : ℕ) : F) * D (z j))) =
+              (y j) ^ (k + 1) * (((y j) ^ (k + 1))⁻¹ * (((k + 1 : ℕ) : F) * D (z j))) := by ring
+          rw [h1] at hprod
+          exact eq_neg_of_add_eq_zero_left hprod
+        have hsum0 : (y j) ^ (k + 1) * (D (((y j) ^ (k + 1))⁻¹) +
+            ((y j) ^ (k + 1))⁻¹ * (((k + 1 : ℕ) : F) * D (z j))) = 0 := by
+          linear_combination hstep
+        have h0 := (mul_eq_zero.1 hsum0).resolve_left hk_ne
+        linear_combination h0
+      rw [zpow_negSucc, hinv]
+      simp only [Int.cast_negSucc, Nat.cast_add, Nat.cast_one]
+      ring
+  have hDsum : D (∑ j : Fin n, (m j : F) * z j) = ∑ j : Fin n, (m j : F) * D (z j) := by
+    rw [map_sum]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    have hsmul : (m j : F) * z j = (m j : P) • z j := by
+      rw [Algebra.smul_def, map_intCast]
+    rw [hsmul, D.map_smul, Algebra.smul_def, map_intCast]
+  rw [hDsum]
+  suffices hfin : ∀ S : Finset (Fin n),
+      D (∏ j ∈ S, (y j) ^ (m j)) =
+        (∏ j ∈ S, (y j) ^ (m j)) * ∑ j ∈ S, (m j : F) * D (z j) from hfin Finset.univ
+  intro S
+  induction S using Finset.induction_on with
+  | empty => simp [D.map_one_eq_zero]
+  | @insert a S ha ih =>
+    rw [Finset.prod_insert ha, Finset.sum_insert ha, D.leibniz, ih, hzpow a,
+      smul_eq_mul, smul_eq_mul]
+    ring
+
+/-- The exponential field `F = P(z₁, …, zₙ, e^{z₁}, …, e^{zₙ}) ⊆ ℂ` generated over `P`. -/
+abbrev expField (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ) : IntermediateField P ℂ :=
+  IntermediateField.adjoin P (Set.range z ∪ Set.range (fun i => Complex.exp (z i)))
+
+/-- Coordinate `z j` viewed as an element of `expField P z`. -/
+def expFieldArg (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ) (j : Fin n) : expField P z :=
+  ⟨z j, IntermediateField.subset_adjoin P _ (Or.inl ⟨j, rfl⟩)⟩
+
+/-- Exponential `exp (z j)` viewed as an element of `expField P z`. -/
+def expFieldExp (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ) (j : Fin n) : expField P z :=
+  ⟨Complex.exp (z j), IntermediateField.subset_adjoin P _ (Or.inr ⟨j, rfl⟩)⟩
+
+/-- The `F`-subspace `ker Φ` of `P`-derivations of `F = P(z, e^z)` annihilating every exponential
+differential `ω(z_j) = dz_j - dy_j / y_j` (equivalently `D(y_j) = y_j * D(z_j)`). -/
+def expDiffKernel (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ) :
+    Submodule (expField P z) (Derivation P (expField P z) (expField P z)) where
+  carrier := {D | ∀ j : Fin n, D (expFieldExp P z j) = expFieldExp P z j * D (expFieldArg P z j)}
+  zero_mem' := fun _ => by simp
+  add_mem' := fun {D₁ D₂} h₁ h₂ j => by
+    simp only [FunLike.coe_add, Pi.add_apply, h₁ j, h₂ j, mul_add]
+  smul_mem' := fun f {D} hD j => by
+    simp only [FunLike.coe_smul, Pi.smul_apply, smul_eq_mul, hD j]
+    ring
+
+/-- Evaluation of derivations in `ker Φ` on the arguments `(z₁, …, zₙ)`. -/
+def expDiffEval (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ) :
+    expDiffKernel P z →ₗ[expField P z] (Fin n → expField P z) where
+  toFun D := fun j => D.1 (expFieldArg P z j)
+  map_add' _ _ := rfl
+  map_smul' _ _ := rfl
+
+/-- **Theorem 1.1a (Derivations Killing `dz_j - dy_j/y_j` Are Determined by Their Values on `z`).**
+If `D ∈ expDiffKernel P z` satisfies `D(z_j) = 0` for all `j : Fin n`, then `D = 0` on all of
+`F = P(z, e^z)`. Consequently `expDiffEval P z : ker Φ →ₗ[F] F^n` is injective, and
+`ker Φ` is finite-dimensional over `F` of dimension `≤ n`. -/
+theorem expDiffEval_injective (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ) :
+    Function.Injective (expDiffEval P z) := by
+  rw [injective_iff_map_eq_zero]
+  intro ⟨D, hD⟩ hev
+  apply Subtype.ext
+  have hz0 : ∀ j : Fin n, D (expFieldArg P z j) = 0 := fun j => congrFun hev j
+  have hy0 : ∀ j : Fin n, D (expFieldExp P z j) = 0 := fun j => by
+    rw [hD j, hz0 j, mul_zero]
+  -- Pull `derivationConstField D : IntermediateField P (expField P z)` back to `IntermediateField P ℂ`
+  let K : IntermediateField P ℂ :=
+    (derivationConstField D).map (expField P z).val
+  have hle : expField P z ≤ K := by
+    rw [IntermediateField.adjoin_le_iff]
+    rintro x (⟨j, rfl⟩ | ⟨j, rfl⟩)
+    · exact ⟨expFieldArg P z j, hz0 j, rfl⟩
+    · exact ⟨expFieldExp P z j, hy0 j, rfl⟩
+  apply Derivation.ext
+  intro x
+  rcases hle x.2 with ⟨y, hy, hyx⟩
+  have hxy : y = x := Subtype.ext hyx
+  change D x = 0
+  rw [← hxy]
+  exact hy
+
+/-- The `ℚ`-subspace `W ⊆ ℚ^n` of rational linear combinations of `z₁, …, zₙ` lying in the common
+constant field `C = commonConstField (expDiffKernel P z)`. -/
+def constQRelations (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ) : Submodule ℚ (Fin n → ℚ) where
+  carrier := {q | ∀ D ∈ expDiffKernel P z,
+    D (∑ j : Fin n, (algebraMap ℚ (expField P z) (q j)) * expFieldArg P z j) = 0}
+  zero_mem' := fun _ _ => by simp
+  add_mem' := fun {q₁ q₂} h₁ h₂ D hD => by
+    have hsum : (∑ j : Fin n, algebraMap ℚ (expField P z) ((q₁ + q₂) j) * expFieldArg P z j) =
+        (∑ j : Fin n, algebraMap ℚ (expField P z) (q₁ j) * expFieldArg P z j) +
+        (∑ j : Fin n, algebraMap ℚ (expField P z) (q₂ j) * expFieldArg P z j) := by
+      rw [← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      simp only [Pi.add_apply, map_add, add_mul]
+    rw [hsum, map_add, h₁ D hD, h₂ D hD, add_zero]
+  smul_mem' := fun c {q} hq D hD => by
+    have hsum : (∑ j : Fin n, algebraMap ℚ (expField P z) ((c • q) j) * expFieldArg P z j) =
+        (algebraMap ℚ P c) •
+          (∑ j : Fin n, algebraMap ℚ (expField P z) (q j) * expFieldArg P z j) := by
+      rw [Finset.smul_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      simp only [Pi.smul_apply, smul_eq_mul, map_mul, Algebra.smul_def, mul_assoc]
+      rfl
+    rw [hsum, D.map_smul, hq D hD, smul_zero]
+
+/-- Helper: any `ℚ`-linearly independent family in `Fin n → ℚ` remains `F`-linearly independent
+after embedding into `Fin n → F` (for any characteristic-zero field `F`). -/
+private lemma linearIndependent_rat_to_field {F : Type*} [Field F] [CharZero F]
+    {n b : ℕ} (v : Fin b → (Fin n → ℚ)) (hv : LinearIndependent ℚ v) :
+    LinearIndependent F (fun i : Fin b => fun j : Fin n => (v i j : F)) := by
+  induction b with
+  | zero => exact linearIndependent_empty_type
+  | succ b ih =>
+    have hv0_ne : v 0 ≠ 0 := hv.ne_zero 0
+    have hex_j : ∃ j₀ : Fin n, v 0 j₀ ≠ 0 := by
+      by_contra h
+      push Not at h
+      exact hv0_ne (funext h)
+    rcases hex_j with ⟨j₀, hj₀⟩
+    let c : Fin b → ℚ := fun i => v i.succ j₀ / v 0 j₀
+    let w : Fin b → (Fin n → ℚ) := fun i => v i.succ - c i • v 0
+    have hw_j0 : ∀ i : Fin b, w i j₀ = 0 := by
+      intro i
+      simp only [w, c, Pi.sub_apply, Pi.smul_apply, smul_eq_mul]
+      field_simp [hj₀]
+      ring
+    have hw_ind : LinearIndependent ℚ w := by
+      rw [Fintype.linearIndependent_iff]
+      intro g hg
+      have hcomb : (-(∑ i : Fin b, g i * c i)) • v 0 + ∑ i : Fin b, g i • v i.succ = 0 := by
+        have h1 : ∑ i : Fin b, g i • w i =
+            (∑ i : Fin b, g i • v i.succ) - (∑ i : Fin b, g i * c i) • v 0 := by
+          simp only [w, smul_sub, Finset.sum_sub_distrib, smul_smul, Finset.sum_smul]
+        rw [hg] at h1
+        funext j
+        have := congrFun h1 j
+        simp only [Pi.zero_apply, Pi.sub_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul] at this ⊢
+        linarith
+      let g' : Fin (b + 1) → ℚ := Fin.cons (-(∑ i : Fin b, g i * c i)) g
+      have hg'_sum : ∑ k : Fin (b + 1), g' k • v k = 0 := by
+        rw [Fin.sum_univ_succ]
+        simpa [g'] using hcomb
+      have hg'_zero := (Fintype.linearIndependent_iff.1 hv) g' hg'_sum
+      intro i
+      simpa [g'] using hg'_zero i.succ
+    have hw_F := ih w hw_ind
+    rw [Fintype.linearIndependent_iff]
+    intro a ha
+    have hrew : (a 0 + ∑ i : Fin b, a i.succ * (c i : F)) • (fun j => (v 0 j : F)) +
+        ∑ i : Fin b, a i.succ • (fun j => (w i j : F)) = 0 := by
+      funext j
+      have haj := congrFun ha j
+      rw [Fin.sum_univ_succ] at haj
+      simp only [Pi.add_apply, Pi.smul_apply, Finset.sum_apply, smul_eq_mul, Pi.zero_apply] at haj ⊢
+      have hterm : ∀ i : Fin b, a i.succ * (w i j : F) =
+          a i.succ * (v i.succ j : F) - a i.succ * (c i : F) * (v 0 j : F) := by
+        intro i
+        simp only [w, Pi.sub_apply, Pi.smul_apply, smul_eq_mul, Rat.cast_sub, Rat.cast_mul]
+        ring
+      have hsum_w : ∑ i : Fin b, a i.succ * (w i j : F) =
+          (∑ i : Fin b, a i.succ * (v i.succ j : F)) -
+            (∑ i : Fin b, a i.succ * (c i : F)) * (v 0 j : F) := by
+        calc ∑ i : Fin b, a i.succ * (w i j : F)
+            = ∑ i : Fin b, (a i.succ * (v i.succ j : F) - a i.succ * (c i : F) * (v 0 j : F)) :=
+              Finset.sum_congr rfl fun i _ => hterm i
+          _ = (∑ i : Fin b, a i.succ * (v i.succ j : F)) -
+              ∑ i : Fin b, a i.succ * (c i : F) * (v 0 j : F) := Finset.sum_sub_distrib _ _
+          _ = (∑ i : Fin b, a i.succ * (v i.succ j : F)) -
+              (∑ i : Fin b, a i.succ * (c i : F)) * (v 0 j : F) := by rw [Finset.sum_mul]
+      rw [hsum_w]
+      linear_combination haj
+    have hcoeff0 : a 0 + ∑ i : Fin b, a i.succ * (c i : F) = 0 := by
+      have hj := congrFun hrew j₀
+      simp only [Pi.add_apply, Pi.smul_apply, Finset.sum_apply, smul_eq_mul, Pi.zero_apply,
+        hw_j0, Rat.cast_zero, mul_zero, Finset.sum_const_zero, add_zero] at hj
+      have hj₀F : (v 0 j₀ : F) ≠ 0 := by exact_mod_cast hj₀
+      exact (mul_eq_zero.1 hj).resolve_right hj₀F
+    rw [hcoeff0, zero_smul, zero_add] at hrew
+    have ha_succ : ∀ i : Fin b, a i.succ = 0 := (Fintype.linearIndependent_iff.1 hw_F) (fun i => a i.succ) hrew
+    intro k
+    refine Fin.cases ?_ ha_succ k
+    simp only [ha_succ, zero_mul, Finset.sum_const_zero, add_zero] at hcoeff0
+    exact hcoeff0
+
+/-- **Theorem 1.1b (Sharp Derivation-Kernel Dimension Bound: `b + dim_F(ker Φ) ≤ n`).**
+For any finite tuple `z : Fin n → ℂ` and period subfield `P : Subfield ℂ`, the `ℚ`-dimension
+`b = finrank ℚ (constQRelations P z)` and the `F`-dimension `r = finrank F (expDiffKernel P z)`
+satisfy `b + r ≤ n`. In particular, whenever `expDiffKernel P z ≠ ⊥` (`r > 0`), we have `b < n`! -/
+theorem derivation_kernel_constant_dim_le (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ) :
+    Module.finrank ℚ (constQRelations P z) +
+      Module.finrank (expField P z) (expDiffKernel P z) ≤ n := by
+  let F := expField P z
+  have hfin_V : Module.Finite F (expDiffKernel P z) :=
+    Module.Finite.of_injective (expDiffEval P z) (expDiffEval_injective P z)
+  set b := Module.finrank ℚ (constQRelations P z)
+  let B : Module.Basis (Fin b) ℚ (constQRelations P z) := Module.finBasis ℚ (constQRelations P z)
+  -- Build the `F`-linear evaluation map `A : (Fin n → F) →ₗ[F] (Fin b → F)` given by the `ℚ`-basis of `W`.
+  let A : (Fin n → F) →ₗ[F] (Fin b → F) :=
+    { toFun := fun u i => ∑ j : Fin n, ((B i).1 j : F) * u j
+      map_add' := fun u v => by
+        funext i; simp only [Pi.add_apply, mul_add, Finset.sum_add_distrib]
+      map_smul' := fun c u => by
+        funext i
+        simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum]
+        refine Finset.sum_congr rfl fun j _ => by ring }
+  -- Every `u ∈ range (expDiffEval P z)` lies in `ker A`.
+  have hrange_le_ker : LinearMap.range (expDiffEval P z) ≤ LinearMap.ker A := by
+    rintro _ ⟨⟨D, hD⟩, rfl⟩
+    rw [LinearMap.mem_ker]
+    funext i
+    have hBi : (B i).1 ∈ constQRelations P z := (B i).2
+    have hspec := hBi D hD
+    have hDsum : D (∑ j : Fin n, algebraMap ℚ F ((B i).1 j) * expFieldArg P z j) =
+        ∑ j : Fin n, ((B i).1 j : F) * D (expFieldArg P z j) := by
+      rw [map_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      have hsmul : algebraMap ℚ F ((B i).1 j) * expFieldArg P z j =
+          (algebraMap ℚ P ((B i).1 j)) • expFieldArg P z j := by
+        rw [Algebra.smul_def]; rfl
+      rw [hsmul, D.map_smul, Algebra.smul_def]
+      rfl
+    change ∑ j : Fin n, ((B i).1 j : F) * D (expFieldArg P z j) = 0
+    rw [← hDsum]
+    exact hspec
+  -- Show `A` is surjective by showing the rows `fun i j => ((B i).1 j : F)` are `F`-linearly independent,
+  -- i.e. `Aᵀ : (Fin b → F) →ₗ[F] (Fin n → F)` is injective!
+  have hrows_ind : LinearIndependent F (fun i : Fin b => fun j : Fin n => ((B i).1 j : F)) := by
+    apply linearIndependent_rat_to_field (fun i => (B i).1)
+    exact B.linearIndependent.map' (constQRelations P z).subtype (Submodule.ker_subtype _)
+  let A_T : (Fin b → F) →ₗ[F] (Fin n → F) :=
+    { toFun := fun w j => ∑ i : Fin b, w i * ((B i).1 j : F)
+      map_add' := fun u v => by
+        funext j; simp only [Pi.add_apply, add_mul, Finset.sum_add_distrib]
+      map_smul' := fun c u => by
+        funext j
+        simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum]
+        refine Finset.sum_congr rfl fun i _ => by ring }
+  have hAT_inj : Function.Injective A_T := by
+    rw [injective_iff_map_eq_zero]
+    intro w hw
+    have hsum : ∑ i : Fin b, w i • (fun j : Fin n => ((B i).1 j : F)) = 0 := by
+      funext j
+      have := congrFun hw j
+      simpa [A_T, Finset.sum_apply, Pi.smul_apply, smul_eq_mul] using this
+    exact funext ((Fintype.linearIndependent_iff.1 hrows_ind) w hsum)
+  -- `rank A = rank A_T = b` via `Matrix.rank_transpose`!
+  let M : Matrix (Fin b) (Fin n) F := Matrix.of fun i j => ((B i).1 j : F)
+  have hA_eq : A = Matrix.mulVecLin M := by
+    ext u i; simp [A, M, Matrix.mulVec, dotProduct]
+  have hAT_eq : A_T = Matrix.mulVecLin M.transpose := by
+    apply LinearMap.ext
+    intro w
+    funext j
+    simp only [A_T, LinearMap.coe_mk, AddHom.coe_mk, Matrix.mulVecLin_apply, Matrix.mulVec,
+      dotProduct, Matrix.transpose_apply, M, Matrix.of_apply]
+    refine Finset.sum_congr rfl fun i _ => mul_comm (w i) ((B i).1 j : F)
+  have hrank_AT : Module.finrank F (LinearMap.range A_T) = b := by
+    rw [LinearMap.finrank_range_of_inj hAT_inj, Module.finrank_pi_fintype]
+    simp [Module.finrank_self]
+  have hrank_A : Module.finrank F (LinearMap.range A) = b := by
+    have h1 : M.rank = Module.finrank F (LinearMap.range A) := by
+      rw [Matrix.rank, hA_eq]
+    have h2 : M.transpose.rank = Module.finrank F (LinearMap.range A_T) := by
+      rw [Matrix.rank, hAT_eq]
+    rw [← h1, ← Matrix.rank_transpose, h2, hrank_AT]
+  have hrn := LinearMap.finrank_range_add_finrank_ker A
+  rw [hrank_A, Module.finrank_pi_fintype] at hrn
+  simp only [Module.finrank_self, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
+    smul_eq_mul, mul_one] at hrn
+  have hfin_range : Module.finrank F (LinearMap.range (expDiffEval P z)) =
+      Module.finrank F (expDiffKernel P z) :=
+    LinearMap.finrank_range_of_inj (expDiffEval_injective P z)
+  have hle_ker : Module.finrank F (LinearMap.range (expDiffEval P z)) ≤
+      Module.finrank F (LinearMap.ker A) := Submodule.finrank_mono hrange_le_ker
+  change b + Module.finrank F (expDiffKernel P z) ≤ n
+  omega
+
+/-- Corollary: whenever `expDiffKernel P z ≠ ⊥`, the constant-relation dimension satisfies `b < n`. -/
+theorem derivation_kernel_constant_dim_lt (P : Subfield ℂ) {n : ℕ} (z : Fin n → ℂ)
+    (hne : expDiffKernel P z ≠ ⊥) :
+    Module.finrank ℚ (constQRelations P z) < n := by
+  have : Module.Finite (expField P z) (expDiffKernel P z) :=
+    Module.Finite.of_injective (expDiffEval P z) (expDiffEval_injective P z)
+  have hr_pos : 0 < Module.finrank (expField P z) (expDiffKernel P z) := by
+    by_contra h0
+    have hrank0 : Module.finrank (expField P z) (expDiffKernel P z) = 0 := by omega
+    exact hne (Submodule.finrank_eq_zero.1 hrank0)
+  have hle := derivation_kernel_constant_dim_le P z
+  omega
+
+/-- **Theorem 1.1c (Minimal-Counterexample Transcendence-Degree Arithmetic — Theorem 1.2).**
+If `d = d_C + d_F` (`trdeg_P F = trdeg_P C + trdeg_C F`), `b ≤ d_C`, `b ≤ n`, and
+`(n - b) + (d - k') ≤ d_F`, then `n ≤ k'` (contradicting `k' < n`) and `n + (d - k') ≤ d`. -/
+theorem minimal_counterexample_trdeg_arithmetic {n b d d_C d_F k' : ℕ}
+    (htower : d = d_C + d_F) (hbn : b ≤ n)
+    (hmin : b ≤ d_C) (hax : (n - b) + (d - k') ≤ d_F) :
+    n ≤ k' ∧ n + (d - k') ≤ d := by
+  omega
+
 /-- **Relative Schanuel Model over the Period Field `𝒫`.**
 Packages the relative algebraic closure `P : Subfield ℂ` of all ordinary Kontsevich–Zagier periods
-together with the Relative Schanuel rank inequality (proved in Section 3 of the paper from OpenAI's
-Effective Zilber–Pink Theorem 7.6(ii) and Ax–Kirby):
-`trdeg_P P(z, e^z) ≥ dim_ℚ(span_ℚ(z) mod ℒ)`. -/
+together with ONLY the two external analytic/geometric inputs used in the Section 3 minimal-counterexample
+proof of Theorem 1.2 (NOT assuming the Relative Schanuel rank inequality itself):
+1. `ax_kirby`: Ax's differential Schanuel theorem (Ax 1971 Thm 3 / Kirby 2009 Thm 5.1) applied to
+   the derivation kernel `V = expDiffKernel P z` with common constant field `C = commonConstField V`:
+   `trdeg_C F ≥ (n - b) + dim_F(V)` whenever `V ≠ ⊥`;
+2. `isolation_comparison`: Lemma 3.3 (isolation forces all `n` Kummer translation directions via
+   OpenAI's Effective Zilber–Pink Theorem 7.6(ii) in setting U): `trdeg_P F ≥ n` whenever
+   `expDiffKernel P z = ⊥` (i.e., `d = k'` and `(z, e^z)` is isolated over `P`).
+
+The full Relative Schanuel rank inequality `trdeg_P P(z, e^z) ≥ dim_ℚ(span_ℚ(z) mod ℒ)` for EVERY
+finite complex tuple `z` is then PROVED as a theorem (`RelativeSchanuelModel.relative_schanuel`) by
+strong induction on `n` via `derivation_kernel_constant_dim_lt`, `derivation_zpow_exp_rule`, and
+`Algebra.trdeg_add_eq`! -/
 structure RelativeSchanuelModel where
   P : Subfield ℂ
   /-- `P` is relatively algebraically closed in `ℂ`. -/
@@ -156,14 +580,27 @@ structure RelativeSchanuelModel where
   algLog_le : ∀ z : ℂ, z ∈ algLogSubmodule → z ∈ P
   /-- `π ∈ P` (as `∫_{x²+y²≤1} dx dy`). -/
   pi_mem : (Real.pi : ℂ) ∈ P
-  /-- Relative Schanuel rank inequality: for every finite tuple `z : Fin n → ℂ`,
-      `trdeg_P P(z, e^z) ≥ dim_ℚ (span_ℚ(z) mod ℒ)`. -/
-  relative_schanuel :
+  /-- External Input 1 (Ax–Kirby differential Schanuel theorem):
+      when `z : Fin n → ℂ` is `ℚ`-linearly independent mod `ℒ` and `V = expDiffKernel P z ≠ ⊥`
+      has positive `F`-dimension `r = finrank F V`, with common constant field `C = commonConstField V`
+      and constant-relation dimension `b = finrank ℚ (constQRelations P z)`,
+      `trdeg_C F ≥ (n - b) + r`. -/
+  ax_kirby :
     ∀ {n : ℕ} (z : Fin n → ℂ),
-      (Module.finrank ℚ
-        (Submodule.map algLogSubmodule.mkQ (Submodule.span ℚ (Set.range z))) : Cardinal) ≤
-        Algebra.trdeg P
-          (IntermediateField.adjoin P (Set.range z ∪ Set.range (fun i => Complex.exp (z i))))
+      LinearIndependent ℚ (fun i => algLogSubmodule.mkQ (z i)) →
+      expDiffKernel P z ≠ ⊥ →
+      ((n - Module.finrank ℚ (constQRelations P z) +
+          Module.finrank (expField P z) (expDiffKernel P z) : ℕ) : Cardinal) ≤
+        Algebra.trdeg (commonConstField (expDiffKernel P z)) (expField P z)
+  /-- External Input 2 (Lemma 3.3 isolation comparison from Effective Zilber–Pink Thm 7.6(ii)):
+      when `z : Fin n → ℂ` is `ℚ`-linearly independent mod `ℒ` and `expDiffKernel P z = ⊥`
+      (so `d = k'` and `(z, e^z)` is isolated on its locus over `P` intersected with the
+      exponential graph), `trdeg_P P(z, e^z) ≥ n`. -/
+  isolation_comparison :
+    ∀ {n : ℕ} (z : Fin n → ℂ),
+      LinearIndependent ℚ (fun i => algLogSubmodule.mkQ (z i)) →
+      expDiffKernel P z = ⊥ →
+      (n : Cardinal) ≤ Algebra.trdeg P (expField P z)
 
 /-- Every element of `ℚ̄ ⊂ ℂ` lies in `P` (since `P` is relatively algebraically closed in `ℂ`). -/
 lemma RelativeSchanuelModel.mem_of_isAlgebraic_rat (M : RelativeSchanuelModel)
@@ -201,6 +638,232 @@ private lemma trdeg_mono_intermediateField {P : Subfield ℂ}
     {K₁ K₂ : IntermediateField P ℂ} (hle : K₁ ≤ K₂) :
     Algebra.trdeg P K₁ ≤ Algebra.trdeg P K₂ :=
   trdeg_le_of_injective (IntermediateField.inclusion hle) (IntermediateField.inclusion_injective hle)
+
+/-- **Theorem 1.1d (Relative Schanuel for `ℚ`-Linearly Independent Tuples via Minimal Counterexample).**
+Proved by strong induction on `n` from ONLY `M.ax_kirby` and `M.isolation_comparison`, using the
+unconditional derivation-kernel bound `derivation_kernel_constant_dim_lt`, the exponential
+power-product derivation rule `derivation_zpow_exp_rule`, and the transcendence-degree tower law
+`Algebra.trdeg_add_eq`. -/
+theorem RelativeSchanuelModel.relative_schanuel_of_indep (M : RelativeSchanuelModel) :
+    ∀ {n : ℕ} (z : Fin n → ℂ),
+      LinearIndependent ℚ (fun i => algLogSubmodule.mkQ (z i)) →
+      (n : Cardinal) ≤ Algebra.trdeg M.P (expField M.P z) := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    intro z hind
+    by_cases hV : expDiffKernel M.P z = ⊥
+    · exact M.isolation_comparison z hind hV
+    · let F := expField M.P z
+      let V := expDiffKernel M.P z
+      let C := commonConstField V
+      let W := constQRelations M.P z
+      set b := Module.finrank ℚ W with hb_def
+      have hb_lt : b < n := derivation_kernel_constant_dim_lt M.P z hV
+      -- Extract a `ℚ`-basis of `W` and clear denominators to get an integral `b`-tuple `w : Fin b → ℂ`
+      -- whose arguments and exponentials BOTH lie in the common constant field `C`.
+      let B : Module.Basis (Fin b) ℚ W := Module.finBasis ℚ W
+      let Dden : Fin b → ℕ := fun i => ∏ j : Fin n, ((B i).1 j).den
+      have hDden_pos : ∀ i : Fin b, 0 < Dden i := fun i =>
+        Finset.prod_pos fun j _ => ((B i).1 j).den_pos
+      let m : Fin b → Fin n → ℤ := fun i j =>
+        ((B i).1 j).num * ((∏ k ∈ Finset.univ.erase j, ((B i).1 k).den : ℕ) : ℤ)
+      have hm_eq : ∀ i j, (m i j : ℚ) = (Dden i : ℚ) * (B i).1 j := by
+        intro i j
+        dsimp only [m, Dden]
+        rw [← Finset.mul_prod_erase Finset.univ (fun k => ((B i).1 k).den) (Finset.mem_univ j)]
+        push_cast
+        have hrat : (B i).1 j * (((B i).1 j).den : ℚ) = (((B i).1 j).num : ℚ) :=
+          Rat.mul_den_eq_num ((B i).1 j)
+        calc
+          (((B i).1 j).num : ℚ) * ∏ x ∈ Finset.univ.erase j, (((B i).1 x).den : ℚ)
+              = ((B i).1 j * (((B i).1 j).den : ℚ)) *
+                  ∏ x ∈ Finset.univ.erase j, (((B i).1 x).den : ℚ) := by rw [hrat]
+          _ = ((((B i).1 j).den : ℚ) * ∏ x ∈ Finset.univ.erase j, (((B i).1 x).den : ℚ)) *
+                (B i).1 j := by ring
+      let w : Fin b → ℂ := fun i => ∑ j : Fin n, (m i j : ℂ) * z j
+      -- (1) `w` is `ℚ`-linearly independent modulo `ℒ`.
+      have hw_ind : LinearIndependent ℚ (fun i => algLogSubmodule.mkQ (w i)) := by
+        rw [Fintype.linearIndependent_iff]
+        intro c hc
+        have hsum_z : ∑ j : Fin n, (∑ i : Fin b, c i * (m i j : ℚ)) • algLogSubmodule.mkQ (z j) = 0 := by
+          have h1 : ∀ i : Fin b, algLogSubmodule.mkQ (w i) =
+              ∑ j : Fin n, (m i j : ℚ) • algLogSubmodule.mkQ (z j) := by
+            intro i
+            dsimp only [w]
+            rw [map_sum]
+            refine Finset.sum_congr rfl fun j _ => ?_
+            have hsmul : (m i j : ℂ) * z j = (m i j : ℚ) • z j := by
+              rw [Rat.smul_def]; push_cast; rfl
+            rw [hsmul, map_smul]
+          calc
+            ∑ j : Fin n, (∑ i : Fin b, c i * (m i j : ℚ)) • algLogSubmodule.mkQ (z j)
+                = ∑ j : Fin n, ∑ i : Fin b, (c i * (m i j : ℚ)) • algLogSubmodule.mkQ (z j) :=
+                  Finset.sum_congr rfl fun j _ => Finset.sum_smul
+            _ = ∑ i : Fin b, ∑ j : Fin n, (c i * (m i j : ℚ)) • algLogSubmodule.mkQ (z j) :=
+                  Finset.sum_comm
+            _ = ∑ i : Fin b, c i • ∑ j : Fin n, (m i j : ℚ) • algLogSubmodule.mkQ (z j) := by
+                  refine Finset.sum_congr rfl fun i _ => ?_
+                  rw [Finset.smul_sum]
+                  exact Finset.sum_congr rfl fun j _ => mul_smul _ _ _
+            _ = ∑ i : Fin b, c i • algLogSubmodule.mkQ (w i) := by
+                  exact Finset.sum_congr rfl fun i _ => by rw [h1 i]
+            _ = 0 := hc
+        have hcoeff_j := (Fintype.linearIndependent_iff.1 hind)
+          (fun j => ∑ i : Fin b, c i * (m i j : ℚ)) hsum_z
+        have hB_sum : ∑ i : Fin b, (c i * (Dden i : ℚ)) • B i = 0 := by
+          apply Subtype.ext
+          funext j
+          have hval : (∑ i : Fin b, (c i * (Dden i : ℚ)) • B i).1 j =
+              ∑ i : Fin b, c i * (m i j : ℚ) := by
+            have hcoe : (∑ i : Fin b, (c i * (Dden i : ℚ)) • B i).1 =
+                ∑ i : Fin b, (c i * (Dden i : ℚ)) • (B i).1 := by
+              simp
+            rw [hcoe]
+            simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+            refine Finset.sum_congr rfl fun i _ => ?_
+            rw [hm_eq i j]; ring
+          rw [hval, hcoeff_j j]
+          rfl
+        have hB_zero := (Fintype.linearIndependent_iff.1 B.linearIndependent)
+          (fun i => c i * (Dden i : ℚ)) hB_sum
+        intro i
+        have hDi_ne : (Dden i : ℚ) ≠ 0 := Nat.cast_ne_zero.2 (hDden_pos i).ne'
+        exact (mul_eq_zero.1 (hB_zero i)).resolve_right hDi_ne
+      -- (2) Both `w i` and `exp (w i)` lie in `C.map F.val ≤ ℂ`.
+      let wF : Fin b → F := fun i => ∑ j : Fin n, (m i j : F) * expFieldArg M.P z j
+      have hwF_val : ∀ i, (wF i : ℂ) = w i := by
+        intro i
+        dsimp only [wF, w]
+        push_cast
+        rfl
+      have hwF_mem_C : ∀ i : Fin b, wF i ∈ C := by
+        intro i
+        rw [mem_commonConstField_iff]
+        intro D hD
+        have hBi : (B i).1 ∈ W := (B i).2
+        have hspec := hBi D hD
+        have hwF_eq : wF i = (algebraMap ℚ M.P (Dden i : ℚ)) •
+            ∑ j : Fin n, algebraMap ℚ F ((B i).1 j) * expFieldArg M.P z j := by
+          rw [Finset.smul_sum]
+          refine Finset.sum_congr rfl fun j _ => ?_
+          rw [Algebra.smul_def, ← mul_assoc]
+          congr 1
+          have hmF : (m i j : F) = (Dden i : F) * ((B i).1 j : F) := by exact_mod_cast hm_eq i j
+          rw [hmF]
+          rfl
+        rw [hwF_eq, D.map_smul, hspec, smul_zero]
+      let expWF : Fin b → F := fun i => ∏ j : Fin n, (expFieldExp M.P z j) ^ (m i j)
+      have hexpWF_val : ∀ i, (expWF i : ℂ) = Complex.exp (w i) := by
+        intro i
+        dsimp only [expWF, w]
+        rw [Complex.exp_sum]
+        push_cast
+        refine Finset.prod_congr rfl fun j _ => ?_
+        exact (Complex.exp_int_mul (z j) (m i j)).symm
+      have hexpWF_mem_C : ∀ i : Fin b, expWF i ∈ C := by
+        intro i
+        rw [mem_commonConstField_iff]
+        intro D hD
+        have hy_ne : ∀ j : Fin n, expFieldExp M.P z j ≠ 0 := fun j h0 =>
+          Complex.exp_ne_zero (z j) (congrArg Subtype.val h0)
+        have hrule := derivation_zpow_exp_rule D (expFieldArg M.P z) (expFieldExp M.P z) hy_ne hD (m i)
+        have hwD0 : D (wF i) = 0 := (mem_commonConstField_iff V (wF i)).1 (hwF_mem_C i) D hD
+        change D (∏ j : Fin n, expFieldExp M.P z j ^ m i j) = 0
+        rw [hrule]
+        change (∏ j : Fin n, expFieldExp M.P z j ^ m i j) * D (wF i) = 0
+        rw [hwD0, mul_zero]
+      -- (3) `expField M.P w ≤ C.map F.val`, giving `b ≤ trdeg M.P C` by strong induction!
+      have hKw_le : expField M.P w ≤ C.map F.val := by
+        rw [IntermediateField.adjoin_le_iff]
+        rintro x (⟨i, rfl⟩ | ⟨i, rfl⟩)
+        · exact ⟨wF i, hwF_mem_C i, hwF_val i⟩
+        · exact ⟨expWF i, hexpWF_mem_C i, hexpWF_val i⟩
+      have htr_w : (b : Cardinal) ≤ Algebra.trdeg M.P (expField M.P w) := ih b hb_lt w hw_ind
+      have htr_Cmap : Algebra.trdeg M.P (expField M.P w) ≤ Algebra.trdeg M.P (C.map F.val) :=
+        trdeg_mono_intermediateField hKw_le
+      have htr_C_eq : Algebra.trdeg M.P (C.map F.val) = Algebra.trdeg M.P C := by
+        let e : C ≃ₐ[M.P] C.map F.val := IntermediateField.equivMap C F.val
+        exact le_antisymm
+          (trdeg_le_of_injective e.symm.toAlgHom e.symm.injective)
+          (trdeg_le_of_injective e.toAlgHom e.injective)
+      have htr_C : (b : Cardinal) ≤ Algebra.trdeg M.P C := by
+        rw [← htr_C_eq]
+        exact le_trans htr_w htr_Cmap
+      -- (4) Combine with `M.ax_kirby` and the transcendence-degree tower law `trdeg_add_eq`!
+      have htr_CF : ((n - b + Module.finrank F V : ℕ) : Cardinal) ≤ Algebra.trdeg C F :=
+        M.ax_kirby z hind hV
+      have htower : Algebra.trdeg M.P C + Algebra.trdeg C F = Algebra.trdeg M.P F :=
+        trdeg_add_eq M.P C
+      have hsum_le : (n : Cardinal) ≤ (b : Cardinal) + ((n - b + Module.finrank F V : ℕ) : Cardinal) := by
+        rw [← Nat.cast_add]
+        exact_mod_cast (by omega : n ≤ b + (n - b + Module.finrank F V))
+      calc
+        (n : Cardinal) ≤ (b : Cardinal) + ((n - b + Module.finrank F V : ℕ) : Cardinal) := hsum_le
+        _ ≤ Algebra.trdeg M.P C + Algebra.trdeg C F := add_le_add htr_C htr_CF
+        _ = Algebra.trdeg M.P F := htower
+
+/-- **Theorem 1.2 (Relative Schanuel Rank Inequality over `𝒫` — Full General Tuple Form).**
+For EVERY finite complex tuple `z : Fin n → ℂ` (without assuming linear independence),
+`trdeg_P P(z, e^z) ≥ dim_ℚ(span_ℚ(z) mod ℒ)`. Proved from `relative_schanuel_of_indep` by
+extracting a `ℚ`-basis of `span_ℚ(z) mod ℒ` from the entries of `z`. -/
+theorem RelativeSchanuelModel.relative_schanuel (M : RelativeSchanuelModel)
+    {n : ℕ} (z : Fin n → ℂ) :
+    (Module.finrank ℚ
+      (Submodule.map algLogSubmodule.mkQ (Submodule.span ℚ (Set.range z))) : Cardinal) ≤
+      Algebra.trdeg M.P (expField M.P z) := by
+  classical
+  let f : Fin n → ℂ ⧸ algLogSubmodule := fun i => algLogSubmodule.mkQ (z i)
+  let U : Submodule ℚ (ℂ ⧸ algLogSubmodule) :=
+    Submodule.map algLogSubmodule.mkQ (Submodule.span ℚ (Set.range z))
+  have hU_eq : U = Submodule.span ℚ (Set.range f) := by
+    dsimp only [U, f]
+    rw [Submodule.map_span, ← Set.range_comp]
+    rfl
+  rcases exists_linearIndependent ℚ (Set.range f) with ⟨s, hs_sub, hs_span, hs_ind⟩
+  have hs_fin : s.Finite := (Set.finite_range f).subset hs_sub
+  let sFin : Finset (ℂ ⧸ algLogSubmodule) := hs_fin.toFinset
+  let r : ℕ := sFin.card
+  let e : Fin r ≃ s := (sFin.equivFin.symm).trans
+    { toFun := fun x => ⟨x.1, (Set.Finite.mem_toFinset hs_fin).1 x.2⟩
+      invFun := fun x => ⟨x.1, (Set.Finite.mem_toFinset hs_fin).2 x.2⟩
+      left_inv := fun ⟨_, _⟩ => rfl
+      right_inv := fun ⟨_, _⟩ => rfl }
+  -- Choose an index `σ k : Fin n` with `f (σ k) = (e k : ℂ ⧸ algLogSubmodule)`.
+  have hσ_ex : ∀ k : Fin r, ∃ i : Fin n, f i = (e k).1 := fun k => hs_sub (e k).2
+  let σ : Fin r → Fin n := fun k => Classical.choose (hσ_ex k)
+  have hσ_spec : ∀ k : Fin r, f (σ k) = (e k).1 := fun k => Classical.choose_spec (hσ_ex k)
+  have hsub_ind : LinearIndependent ℚ (fun k : Fin r => algLogSubmodule.mkQ (z (σ k))) := by
+    have hEq : (fun k : Fin r => algLogSubmodule.mkQ (z (σ k))) = (fun x : s => (x : ℂ ⧸ algLogSubmodule)) ∘ e := by
+      funext k
+      exact hσ_spec k
+    rw [hEq]
+    exact hs_ind.comp e e.injective
+  have hU_finrank : Module.finrank ℚ U = r := by
+    have hspan_eq : U = Submodule.span ℚ (Set.range (fun k : Fin r => algLogSubmodule.mkQ (z (σ k)))) := by
+      rw [hU_eq, ← hs_span]
+      congr 1
+      ext y
+      simp only [Set.mem_range]
+      constructor
+      · intro hy
+        refine ⟨e.symm ⟨y, hy⟩, ?_⟩
+        change f (σ (e.symm ⟨y, hy⟩)) = y
+        rw [hσ_spec]
+        simp
+      · rintro ⟨k, rfl⟩
+        change f (σ k) ∈ s
+        rw [hσ_spec]
+        exact (e k).2
+    rw [hspan_eq, finrank_span_eq_card hsub_ind, Fintype.card_fin]
+  have hle_field : expField M.P (z ∘ σ) ≤ expField M.P z := by
+    rw [IntermediateField.adjoin_le_iff]
+    rintro x (⟨k, rfl⟩ | ⟨k, rfl⟩)
+    · exact IntermediateField.subset_adjoin M.P _ (Or.inl ⟨σ k, rfl⟩)
+    · exact IntermediateField.subset_adjoin M.P _ (Or.inr ⟨σ k, rfl⟩)
+  rw [hU_finrank]
+  exact le_trans (M.relative_schanuel_of_indep (z ∘ σ) hsub_ind)
+    (trdeg_mono_intermediateField hle_field)
 
 /-- Helper: `IntermediateField.adjoin P (range g)` is algebraic over `Algebra.adjoin P (range g')`
 because every element of the generated field is a fraction `a / b` of elements in the subalgebra. -/
@@ -1154,6 +1817,126 @@ theorem gamma_third_cube_div_pi {Val : Type*} (M : CMGammaPeriodModel Val) :
     have : (0 : ℚ) ≤ (k : ℚ) := Nat.cast_nonneg k
     linarith
 
+/-- **Concrete Unconditional Lemma 4.4 Check: Profile of `Γ(1/4)^2 / √π` on `(ℤ/4ℤ)ˣ` is `(1, 0)`.**
+Verifies directly without any model hypotheses that the fractional-part profile of
+`Γ(1/4)^2 / √π = π^{-1/2} Γ(1/4)^2` (equivalently `Γ(1/4)^2 Γ(1/2)^{-1}`) takes value `1` at
+`u ≡ 1 [MOD 4]` and `0` at `u ≡ 3 [MOD 4]`, hence is nonnegative integral with maximum `1`. -/
+theorem gamma_quarter_sq_div_sqrt_pi_profile :
+    let x := fun _ : Fin 1 => (1 : ℚ) / 4
+    let q := fun _ : Fin 1 => (2 : ℚ)
+    let f := gammaProfile 4 (-(1 : ℚ) / 2) x q
+    (∀ u : (ZMod 4)ˣ, f u = if u.val.val = 1 then 1 else 0) ∧
+    IsNonnegIntegralProfile 4 f ∧
+    (∀ u : (ZMod 4)ˣ, f u ≤ (1 : ℕ)) ∧
+    (∃ u : (ZMod 4)ˣ, f u = (1 : ℕ)) := by
+  intro x q f
+  have hne : Int.fract ((1 : ℚ) / 4) ≠ 0 :=
+    fract_reduced_ne_zero (a := 1) (b := 4) (by decide) (by decide)
+  have hu_cases : ∀ u : (ZMod 4)ˣ, u.val.val = 1 ∨ u.val.val = 3 := by
+    intro u
+    have hlt : u.val.val < 4 := ZMod.val_lt u.val
+    have hcop : Nat.Coprime u.val.val 4 := by
+      have hu := ZMod.isUnit_iff_coprime u.val.val 4
+      have h1 : IsUnit (u.val.val : ZMod 4) := by simp
+      exact hu.1 h1
+    interval_cases h : u.val.val <;> simp_all [Nat.Coprime]
+  have hfr1 : Int.fract ((1 : ℚ) * ((1 : ℚ) / 4)) = 1 / 4 := by
+    rw [one_mul]; exact Int.fract_eq_self.2 ⟨by norm_num, by norm_num⟩
+  have hfr3 : Int.fract ((3 : ℚ) * ((1 : ℚ) / 4)) = 3 / 4 := by
+    have : (3 : ℚ) * ((1 : ℚ) / 4) = 3 / 4 := by norm_num
+    rw [this]; exact Int.fract_eq_self.2 ⟨by norm_num, by norm_num⟩
+  have hval : ∀ u : (ZMod 4)ˣ, f u = if u.val.val = 1 then 1 else 0 := by
+    intro u
+    simp only [f, gammaProfile, x, q, Finset.univ_unique, Fin.default_eq_zero, Finset.sum_singleton,
+      hne, ↓reduceIte]
+    rcases hu_cases u with h1 | h3
+    · rw [h1, Nat.cast_one, hfr1]; norm_num
+    · rw [h3, Nat.cast_ofNat, hfr3]; norm_num
+  refine ⟨hval, ?_, ?_, ?_⟩
+  · intro u
+    rw [hval u]
+    split_ifs
+    · exact ⟨1, by norm_num⟩
+    · exact ⟨0, by norm_num⟩
+  · intro u
+    rw [hval u]
+    split_ifs <;> norm_num
+  · refine ⟨1, ?_⟩
+    have h1val : ((1 : (ZMod 4)ˣ).val.val : ℕ) = 1 := by
+      change (1 : ZMod 4).val = 1; decide
+    rw [hval 1, h1val]; norm_num
+
+/-- Under `CMGammaPeriodModel`, `Γ(1/4)^2 / √π` is an ordinary period of exact volume dimension `2`. -/
+theorem gamma_quarter_sq_div_sqrt_pi {Val : Type*} (M : CMGammaPeriodModel Val) :
+    let z := M.evalMonomial 4 (-(1 : ℚ) / 2) (fun _ : Fin 1 => (1 : ℚ) / 4) (fun _ : Fin 1 => 2)
+    M.isPeriod z ∧ M.volDim z = 2 := by
+  intro z
+  have hdiv4 : ∀ _ : Fin 1, ((1 : ℚ) / 4).den ∣ 4 := fun _ => rat_div_den_dvd 1 4 (by decide)
+  rcases gamma_quarter_sq_div_sqrt_pi_profile with ⟨_, hnonneg, hle, hex⟩
+  have hper : M.isPeriod z := (M.period_iff_profile _ _ (by decide) hdiv4).2 hnonneg
+  exact ⟨hper, M.volDim_eq_one_add_max _ _ 1 (by decide) hdiv4 hper hle hex⟩
+
+/-- **Concrete Unconditional Lemma 4.4 Check: Profile of `Γ(1/3)^3 / π` on `(ℤ/12ℤ)ˣ` is `(1, 0, 1, 0)`.**
+On the level-four-divisible cyclotomic modulus `N = 12` (`4 ∣ 12`, `3 ∣ 12`), the units are
+`{1, 5, 7, 11}`, and `gammaProfile 12 (-1) ![1/3] ![3]` evaluates to `1` at `u ∈ {1, 7}` and `0` at
+`u ∈ {5, 11}`, confirming nonnegative integrality and exact maximum `1` (`volDim = 2`). -/
+theorem gamma_third_cube_div_pi_mod12_profile :
+    let x := fun _ : Fin 1 => (1 : ℚ) / 3
+    let q := fun _ : Fin 1 => (3 : ℚ)
+    let f := gammaProfile 12 (-1) x q
+    (∀ u : (ZMod 12)ˣ, f u = if u.val.val = 1 ∨ u.val.val = 7 then 1 else 0) ∧
+    IsNonnegIntegralProfile 12 f ∧
+    (∀ u : (ZMod 12)ˣ, f u ≤ (1 : ℕ)) ∧
+    (∃ u : (ZMod 12)ˣ, f u = (1 : ℕ)) := by
+  intro x q f
+  have hne : Int.fract ((1 : ℚ) / 3) ≠ 0 :=
+    fract_reduced_ne_zero (a := 1) (b := 3) (by decide) (by decide)
+  have hu_cases : ∀ u : (ZMod 12)ˣ,
+      u.val.val = 1 ∨ u.val.val = 5 ∨ u.val.val = 7 ∨ u.val.val = 11 := by
+    intro u
+    have hlt : u.val.val < 12 := ZMod.val_lt u.val
+    have hcop : Nat.Coprime u.val.val 12 := by
+      have hu := ZMod.isUnit_iff_coprime u.val.val 12
+      have h1 : IsUnit (u.val.val : ZMod 12) := by simp
+      exact hu.1 h1
+    interval_cases h : u.val.val <;> simp_all [Nat.Coprime]
+  have hfr1 : Int.fract ((1 : ℚ) * ((1 : ℚ) / 3)) = 1 / 3 := by
+    rw [one_mul]; exact Int.fract_eq_self.2 ⟨by norm_num, by norm_num⟩
+  have hfr5 : Int.fract ((5 : ℚ) * ((1 : ℚ) / 3)) = 2 / 3 := by
+    have h5 : (5 : ℚ) * ((1 : ℚ) / 3) = (2 / 3 : ℚ) + (1 : ℤ) := by norm_num
+    rw [h5, Int.fract_add_intCast]
+    exact Int.fract_eq_self.2 ⟨by norm_num, by norm_num⟩
+  have hfr7 : Int.fract ((7 : ℚ) * ((1 : ℚ) / 3)) = 1 / 3 := by
+    have h7 : (7 : ℚ) * ((1 : ℚ) / 3) = (1 / 3 : ℚ) + (2 : ℤ) := by norm_num
+    rw [h7, Int.fract_add_intCast]
+    exact Int.fract_eq_self.2 ⟨by norm_num, by norm_num⟩
+  have hfr11 : Int.fract ((11 : ℚ) * ((1 : ℚ) / 3)) = 2 / 3 := by
+    have h11 : (11 : ℚ) * ((1 : ℚ) / 3) = (2 / 3 : ℚ) + (3 : ℤ) := by norm_num
+    rw [h11, Int.fract_add_intCast]
+    exact Int.fract_eq_self.2 ⟨by norm_num, by norm_num⟩
+  have hval : ∀ u : (ZMod 12)ˣ, f u = if u.val.val = 1 ∨ u.val.val = 7 then 1 else 0 := by
+    intro u
+    simp only [f, gammaProfile, x, q, Finset.univ_unique, Fin.default_eq_zero, Finset.sum_singleton,
+      hne, ↓reduceIte]
+    rcases hu_cases u with h1 | h5 | h7 | h11
+    · rw [h1, Nat.cast_one, hfr1]; norm_num
+    · rw [h5, Nat.cast_ofNat, hfr5]; norm_num
+    · rw [h7, Nat.cast_ofNat, hfr7]; norm_num
+    · rw [h11, Nat.cast_ofNat, hfr11]; norm_num
+  refine ⟨hval, ?_, ?_, ?_⟩
+  · intro u
+    rw [hval u]
+    split_ifs
+    · exact ⟨1, by norm_num⟩
+    · exact ⟨0, by norm_num⟩
+  · intro u
+    rw [hval u]
+    split_ifs <;> norm_num
+  · refine ⟨1, ?_⟩
+    have h1val : ((1 : (ZMod 12)ˣ).val.val : ℕ) = 1 := by
+      change (1 : ZMod 12).val = 1; decide
+    rw [hval 1, h1val]; norm_num
+
 end Stage2
 
 /-! ============================================================================
@@ -1578,6 +2361,92 @@ theorem inv_pi_not_ordinary_period
   have hzero := laurent_neg_power_elimination ({(-1 : ℤ)} : Finset ℤ) (fun _ => inv_pi) d w hpoly'
     (-1) (Finset.mem_singleton_self (-1)) (by decide)
   exact hne hzero
+
+/-- **Concrete Lemma 5.1(i)–(ii) Determinant of the Upper-Triangular Mixed Tate Path Matrix.**
+For any `(D + 1) × (D + 1)` upper-triangular comparison matrix `σ` (`σ j i = 0` for `j > i`) with
+diagonal entries `σ j j = θ ^ j`, its determinant equals `∏ j : Fin (D + 1), θ ^ j = θ ^ (D*(D+1)/2)`,
+so `σ` is invertible over `R[θ⁻¹]` whenever `θ` is invertible! -/
+theorem mzv_path_matrix_det {A : Type*} [CommRing A] (D : ℕ) (θ : A)
+    (σ : Matrix (Fin (D + 1)) (Fin (D + 1)) A)
+    (hut : σ.BlockTriangular id)
+    (hdiag : ∀ j : Fin (D + 1), σ j j = θ ^ j.1) :
+    σ.det = θ ^ (∑ j : Fin (D + 1), j.1) := by
+  rw [Matrix.det_of_isUpperTriangular hut]
+  calc
+    ∏ j : Fin (D + 1), σ j j = ∏ j : Fin (D + 1), θ ^ j.1 :=
+      Finset.prod_congr rfl fun j _ => hdiag j
+    _ = θ ^ (∑ j : Fin (D + 1), j.1) := Finset.prod_pow_eq_pow_sum _ _ _
+
+/-- **Concrete Lemma 5.1(ii) Multiplicative Closure of Weight-Adapted Upper-Triangular Matrices.**
+In a `ℕ`-graded algebra `R : ℕ → Submodule K A` (satisfying `R a * R b ≤ R (a + b)`), if two
+normalized upper-triangular matrices `U, V : Matrix (Fin (D + 1)) (Fin (D + 1)) A` satisfy
+`U j i = 0` for `j > i` and `U j i ∈ R (i - j)` for `j ≤ i` (and likewise for `V`), then their
+matrix product `U * V` is also upper-triangular and satisfies `(U * V) j i ∈ R (i - j)` for `j ≤ i`! -/
+theorem mzv_normalized_upper_tri_weight_closed
+    {K A : Type*} [Field K] [Ring A] [Algebra K A]
+    (R : ℕ → Submodule K A)
+    (hR_mul : ∀ a b : ℕ, ∀ x ∈ R a, ∀ y ∈ R b, x * y ∈ R (a + b))
+    {D : ℕ} (U V : Matrix (Fin (D + 1)) (Fin (D + 1)) A)
+    (hU_ut : ∀ j i : Fin (D + 1), i < j → U j i = 0)
+    (hV_ut : ∀ j i : Fin (D + 1), i < j → V j i = 0)
+    (hU_wt : ∀ j i : Fin (D + 1), j ≤ i → U j i ∈ R (i.1 - j.1))
+    (hV_wt : ∀ j i : Fin (D + 1), j ≤ i → V j i ∈ R (i.1 - j.1)) :
+    (∀ j i : Fin (D + 1), i < j → (U * V) j i = 0) ∧
+    (∀ j i : Fin (D + 1), j ≤ i → (U * V) j i ∈ R (i.1 - j.1)) := by
+  constructor
+  · intro j i hij
+    rw [Matrix.mul_apply]
+    refine Finset.sum_eq_zero fun k _ => ?_
+    by_cases hjk : k < j
+    · rw [hU_ut j k hjk, zero_mul]
+    · have hik : i < k := lt_of_lt_of_le hij (not_lt.1 hjk)
+      rw [hV_ut k i hik, mul_zero]
+  · intro j i hji
+    rw [Matrix.mul_apply]
+    refine Submodule.sum_mem (R (i.1 - j.1)) fun k _ => ?_
+    by_cases hjk : j ≤ k
+    · by_cases hki : k ≤ i
+      · have hprod := hR_mul (k.1 - j.1) (i.1 - k.1) (U j k) (hU_wt j k hjk) (V k i) (hV_wt k i hki)
+        have hsum : (k.1 - j.1) + (i.1 - k.1) = i.1 - j.1 := by
+          have : j.1 ≤ k.1 := hjk
+          have : k.1 ≤ i.1 := hki
+          omega
+        rwa [hsum] at hprod
+      · rw [hV_ut k i (not_le.1 hki), mul_zero]
+        exact (R _).zero_mem
+    · rw [hU_ut j k (not_le.1 hjk), zero_mul]
+      exact (R _).zero_mem
+
+/-- **Concrete Lemma 5.1 MZV Weight-Filtration Degree Bound.**
+If `σ : Fin (d + 1) → Fin (d + 1) → V` is a path-comparison matrix whose column-`i` entries lie in
+`R i` (so `ρ t (σ j i) = t^i • σ j i`), then EVERY `K`-linear combination
+`x = ∑ j, ∑ i, c j i • σ j i` transforms polynomially of degree `≤ d` under `ρ`, AND if `x` is
+decomposed as `∑ m ∈ S, v m` (`v m ∈ R m`), then every component of weight `m > d` vanishes! -/
+theorem mzv_weight_filtration_degree_bound
+    {K V : Type*} [Field K] [CharZero K] [AddCommGroup V] [Module K V]
+    (R : ℕ → Submodule K V) (ρ : Kˣ → (V →ₗ[K] V))
+    (hρ : ∀ t : Kˣ, ∀ m : ℕ, ∀ v ∈ R m, ρ t v = ((t : K) ^ m) • v)
+    (d : ℕ) (σ : Fin (d + 1) → Fin (d + 1) → V)
+    (hσ : ∀ j i : Fin (d + 1), σ j i ∈ R i.1)
+    (c : Fin (d + 1) → Fin (d + 1) → K) :
+    let x : V := ∑ j : Fin (d + 1), ∑ i : Fin (d + 1), c j i • σ j i
+    (∃ w : Fin (d + 1) → V, ∀ t : Kˣ, ρ t x = ∑ i : Fin (d + 1), ((t : K) ^ i.1) • w i) ∧
+    (∀ (S : Finset ℕ) (v : ℕ → V), (∀ m ∈ S, v m ∈ R m) → x = ∑ m ∈ S, v m →
+      ∀ m ∈ S, d < m → v m = 0) := by
+  intro x
+  let w : Fin (d + 1) → V := fun i => ∑ j : Fin (d + 1), c j i • σ j i
+  have hpoly : ∀ t : Kˣ, ρ t x = ∑ i : Fin (d + 1), ((t : K) ^ i.1) • w i := by
+    intro t
+    dsimp only [x, w]
+    rw [Finset.sum_comm, map_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    have hmem : ∑ j : Fin (d + 1), c j i • σ j i ∈ R i.1 :=
+      Submodule.sum_mem _ fun j _ => (R i.1).smul_mem (c j i) (hσ j i)
+    exact hρ t i.1 _ hmem
+  refine ⟨⟨w, hpoly⟩, ?_⟩
+  intro S v hv hxeq m hm hdm
+  rw [hxeq] at hpoly
+  exact torus_poly_degree_truncation R ρ hρ d S v hv w hpoly m hm hdm
 
 end Stage3
 
@@ -2078,6 +2947,146 @@ theorem skolem_simple_roots_bounded_isolated {k : ℕ}
   rw [hconst, Polynomial.eval_C] at heval0
   rw [hconst, heval0, map_zero] at hP_ne
   exact hP_ne rfl
+
+/-- **Concrete Lemma 6.5 Finite Vandermonde Cancellation (`Matrix.det_vandermonde`).**
+Over any field `K` (in particular any characteristic-zero field), if `ζ : Fin m → K` are pairwise
+distinct (`Function.Injective ζ`, e.g., distinct roots of unity or torus characters) and
+`∑ j : Fin m, c j * (ζ j) ^ r.1 = 0` for the first `m` exponents `r = 0, …, m - 1`, then
+`c j = 0` for EVERY `j : Fin m`! -/
+theorem vandermonde_finite_cancellation
+    {K : Type*} [Field K] {m : ℕ} (ζ c : Fin m → K)
+    (hinj : Function.Injective ζ)
+    (hzero : ∀ r : Fin m, ∑ j : Fin m, c j * (ζ j) ^ r.1 = 0) :
+    ∀ j : Fin m, c j = 0 := by
+  let V : Matrix (Fin m) (Fin m) K := (Matrix.vandermonde ζ).transpose
+  have hdet_ne : V.det ≠ 0 := by
+    rw [Matrix.det_transpose]
+    exact Matrix.det_vandermonde_ne_zero_iff.2 hinj
+  have hmulVec : V.mulVec c = 0 := by
+    funext r
+    simp only [V, Matrix.mulVec, dotProduct, Matrix.transpose_apply, Matrix.vandermonde_apply,
+      Pi.zero_apply]
+    have hcomm : ∑ j : Fin m, ζ j ^ (r : ℕ) * c j = ∑ j : Fin m, c j * ζ j ^ r.1 :=
+      Finset.sum_congr rfl fun j _ => mul_comm _ _
+    rw [hcomm]
+    exact hzero r
+  have hc0 : c = 0 := by
+    have hunit : IsUnit V.det := isUnit_iff_ne_zero.2 hdet_ne
+    have hinv : V⁻¹ * V = 1 := Matrix.nonsing_inv_mul V hunit
+    calc
+      c = (1 : Matrix (Fin m) (Fin m) K).mulVec c := (Matrix.one_mulVec c).symm
+      _ = (V⁻¹ * V).mulVec c := by rw [hinv]
+      _ = V⁻¹.mulVec (V.mulVec c) := (Matrix.mulVec_mulVec c V⁻¹ V).symm
+      _ = V⁻¹.mulVec 0 := by rw [hmulVec]
+      _ = 0 := Matrix.mulVec_zero V⁻¹
+  intro j
+  exact congrFun hc0 j
+
+/-- The canonical `2 × 2` strictly upper-triangular square-zero nilpotent matrix
+`E₁₂ = [[0, 1], [0, 0]]` from Remark 6.6(b). -/
+def nilpotentE12 (R : Type*) [Zero R] [One R] : Matrix (Fin 2) (Fin 2) R :=
+  !![0, 1; 0, 0]
+
+/-- Exact square-zero relation `E₁₂^2 = 0` (Remark 6.6(b)). -/
+theorem nilpotentE12_sq (R : Type*) [Semiring R] :
+    (nilpotentE12 R) ^ 2 = 0 := by
+  rw [sq]
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [nilpotentE12, Matrix.mul_apply, Fin.sum_univ_two]
+
+/-- The `2 × 2` nilpotent-layer block `λ (I + a E₁₂)` from Remark 6.6(b). -/
+def nilpotentBlock {R : Type*} [CommRing R] (lam a : R) : Matrix (Fin 2) (Fin 2) R :=
+  lam • (1 + a • nilpotentE12 R)
+
+/-- **Concrete Remark 6.6(b) Square-Zero Unipotent Multiplication Law:**
+`(I + a E₁₂)(I + b E₁₂) = I + (a + b) E₁₂`. -/
+theorem nilpotent_unipotent_mul {R : Type*} [CommRing R] (a b : R) :
+    (1 + a • nilpotentE12 R) * (1 + b • nilpotentE12 R) =
+      1 + (a + b) • nilpotentE12 R := by
+  have hsq : nilpotentE12 R * nilpotentE12 R = 0 := by
+    rw [← sq]; exact nilpotentE12_sq R
+  simp only [mul_add, add_mul, one_mul, mul_one, Matrix.smul_mul, Matrix.mul_smul,
+    hsq, smul_zero, add_zero, add_smul]
+  abel
+
+/-- Multiplicative law on the nilpotent layer:
+`λ₁(I + a₁ E₁₂) · λ₂(I + a₂ E₁₂) = (λ₁ λ₂)(I + (a₁ + a₂) E₁₂)`. -/
+theorem nilpotentBlock_mul {R : Type*} [CommRing R] (lam₁ a₁ lam₂ a₂ : R) :
+    nilpotentBlock lam₁ a₁ * nilpotentBlock lam₂ a₂ =
+      nilpotentBlock (lam₁ * lam₂) (a₁ + a₂) := by
+  dsimp only [nilpotentBlock]
+  rw [Matrix.smul_mul, Matrix.mul_smul, smul_smul, nilpotent_unipotent_mul]
+
+/-- Any two `2 × 2` nilpotent-layer blocks commute (`Commute`). -/
+theorem nilpotentBlock_commute {R : Type*} [CommRing R] (lam₁ a₁ lam₂ a₂ : R) :
+    Commute (nilpotentBlock lam₁ a₁) (nilpotentBlock lam₂ a₂) := by
+  dsimp only [Commute, SemiconjBy]
+  rw [nilpotentBlock_mul, nilpotentBlock_mul, mul_comm lam₁ lam₂, add_comm a₁ a₂]
+
+/-- Exact power formula `(λ(I + a E₁₂))^n = λ^n (I + (n a) E₁₂)`. -/
+theorem nilpotentBlock_pow {R : Type*} [CommRing R] (lam a : R) (n : ℕ) :
+    (nilpotentBlock lam a) ^ n = nilpotentBlock (lam ^ n) ((n : R) * a) := by
+  induction n with
+  | zero =>
+    simp only [pow_zero, Nat.cast_zero, zero_mul, nilpotentBlock, zero_smul, add_zero, one_smul]
+  | succ n ih =>
+    rw [pow_succ, ih, nilpotentBlock_mul, ← pow_succ, Nat.cast_succ]
+    congr 1
+    ring
+
+/-- **Concrete Remark 6.6(b) Exact Affine-Exponential Evaluation Identity on the Nilpotent Layer.**
+For any `s` commuting `2 × 2` nilpotent blocks `B_i = λ_i (I + c_i E₁₂)` raised to exponents
+`n_i : ℕ` and applied to the column vector `(b, 1)ᵀ`, the first coordinate of
+`(B_0^{n_0} · … · B_{s-1}^{n_{s-1}}) *ᵥ (b, 1)ᵀ` equals
+`(b + ∑ i, n_i c_i) * ∏ i, λ_i^{n_i}`! -/
+theorem nilpotent_layer_affine_eval {R : Type*} [CommRing R] {s : ℕ}
+    (lam c : Fin s → R) (n : Fin s → ℕ) (b : R) :
+    ((((List.finRange s).map (fun i : Fin s => (nilpotentBlock (lam i) (c i)) ^ (n i))).prod).mulVec
+        ![b, 1]) 0 =
+      (b + ∑ i : Fin s, (n i : R) * c i) * ∏ i : Fin s, (lam i) ^ (n i) := by
+  have hlist : ∀ L : List (Fin s),
+      (L.map (fun i => (nilpotentBlock (lam i) (c i)) ^ (n i))).prod =
+        nilpotentBlock ((L.map (fun i => (lam i) ^ (n i))).prod)
+          ((L.map (fun i => (n i : R) * c i)).sum) := by
+    intro L
+    induction L with
+    | nil => simp [nilpotentBlock]
+    | cons a L ih =>
+      rw [List.map_cons, List.prod_cons, ih, List.map_cons, List.prod_cons, List.map_cons,
+        List.sum_cons, nilpotentBlock_pow, nilpotentBlock_mul]
+  rw [hlist (List.finRange s)]
+  have hprod_eq : ((List.finRange s).map (fun i => (lam i) ^ (n i))).prod =
+      ∏ i : Fin s, (lam i) ^ (n i) := by
+    rw [← Fin.prod_univ_def]
+  have hsum_eq : ((List.finRange s).map (fun i => (n i : R) * c i)).sum =
+      ∑ i : Fin s, (n i : R) * c i := by
+    rw [← Fin.sum_univ_def]
+  rw [hprod_eq, hsum_eq]
+  simp only [nilpotentBlock, nilpotentE12, Matrix.mulVec, dotProduct, Fin.sum_univ_two,
+    Matrix.smul_apply, Matrix.add_apply, Matrix.one_apply, Matrix.of_apply, Matrix.cons_val_zero,
+    Matrix.cons_val_one, Matrix.cons_val_fin_one, smul_eq_mul, ↓reduceIte,
+    show (0 : Fin 2) ≠ 1 by decide, mul_zero, add_zero, zero_add, mul_one]
+  ring
+
+/-- **Concrete Remark 6.6(b) Direct-Sum Hyperplane Incidence Identity:**
+Summing `K` blocks `B_{α,i} = 2^{d_{α,i}}(I + c_{α,i} E₁₂)` against `(b_α, 1)ᵀ` yields the exact
+exponential-affine form `∑_α (b_α + ∑_i n_i c_{α,i}) * 2^{∑_i n_i d_{α,i}}`. -/
+theorem nilpotent_layer_hyperplane_incidence {R : Type*} [CommRing R] {K s : ℕ}
+    (d : Fin K → Fin s → ℕ) (c : Fin K → Fin s → R) (b : Fin K → R) (n : Fin s → ℕ) :
+    ∑ α : Fin K,
+      ((((List.finRange s).map (fun i : Fin s =>
+          (nilpotentBlock ((2 : R) ^ (d α i)) (c α i)) ^ (n i))).prod).mulVec ![b α, 1]) 0 =
+    ∑ α : Fin K,
+      (b α + ∑ i : Fin s, (n i : R) * c α i) * (2 : R) ^ (∑ i : Fin s, d α i * n i) := by
+  refine Finset.sum_congr rfl fun α _ => ?_
+  rw [nilpotent_layer_affine_eval]
+  congr 1
+  calc
+    ∏ i : Fin s, ((2 : R) ^ (d α i)) ^ (n i)
+        = ∏ i : Fin s, (2 : R) ^ (d α i * n i) :=
+          Finset.prod_congr rfl fun i _ => (pow_mul (2 : R) (d α i) (n i)).symm
+    _ = (2 : R) ^ (∑ i : Fin s, d α i * n i) := Finset.prod_pow_eq_pow_sum _ _ _
 
 end Stage5
 

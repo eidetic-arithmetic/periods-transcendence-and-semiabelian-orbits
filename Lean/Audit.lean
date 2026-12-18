@@ -8,14 +8,21 @@ only on the standard Lean axioms (`propext`, `Classical.choice`, and `Quot.sound
 `sorryAx`, zero `native_decide`, and zero custom axioms.
 -/
 
--- Stage 1: Relative Schanuel over 𝒫
+-- Stage 1: Relative Schanuel over 𝒫 (Minimal-Counterexample Derivation Core & Consequences)
+#print axioms PeriodsTranscendenceAndOrbits.derivation_zpow_exp_rule
+#print axioms PeriodsTranscendenceAndOrbits.expDiffEval_injective
+#print axioms PeriodsTranscendenceAndOrbits.derivation_kernel_constant_dim_le
+#print axioms PeriodsTranscendenceAndOrbits.derivation_kernel_constant_dim_lt
+#print axioms PeriodsTranscendenceAndOrbits.minimal_counterexample_trdeg_arithmetic
+#print axioms PeriodsTranscendenceAndOrbits.RelativeSchanuelModel.relative_schanuel_of_indep
+#print axioms PeriodsTranscendenceAndOrbits.RelativeSchanuelModel.relative_schanuel
 #print axioms PeriodsTranscendenceAndOrbits.relative_schanuel_tuple_indep
 #print axioms PeriodsTranscendenceAndOrbits.exp_of_periods_indep
 #print axioms PeriodsTranscendenceAndOrbits.relative_schanuel_one_iff
 #print axioms PeriodsTranscendenceAndOrbits.exp_one_transcendental_over_periods
 #print axioms PeriodsTranscendenceAndOrbits.four_constants_indep_over_periods
 
--- Stage 2: Gamma Period Criterion & Exact Degree [F(Γ(a/b)) : F] = b
+-- Stage 2: Gamma Period Criterion, Concrete Profiles, & Exact Degree [F(Γ(a/b)) : F] = b
 #print axioms PeriodsTranscendenceAndOrbits.fract_mul_mod_invariant
 #print axioms PeriodsTranscendenceAndOrbits.single_gamma_profile_mul_int_iff
 #print axioms PeriodsTranscendenceAndOrbits.single_gamma_min_denom_eq
@@ -27,8 +34,11 @@ only on the standard Lean axioms (`propext`, `Classical.choice`, and `Quot.sound
 #print axioms PeriodsTranscendenceAndOrbits.gamma_product_period_iff
 #print axioms PeriodsTranscendenceAndOrbits.concrete_gamma_degrees
 #print axioms PeriodsTranscendenceAndOrbits.gamma_third_cube_div_pi
+#print axioms PeriodsTranscendenceAndOrbits.gamma_quarter_sq_div_sqrt_pi_profile
+#print axioms PeriodsTranscendenceAndOrbits.gamma_quarter_sq_div_sqrt_pi
+#print axioms PeriodsTranscendenceAndOrbits.gamma_third_cube_div_pi_mod12_profile
 
--- Stage 3: Goncharov–Zagier MZV Direct Weight Grading & Volume Dimension
+-- Stage 3: Goncharov–Zagier MZV Direct Weight Grading, Lemma 5.1 Bounds, & Volume Dimension
 #print axioms PeriodsTranscendenceAndOrbits.torus_weight_sum_zero_implies_each_zero
 #print axioms PeriodsTranscendenceAndOrbits.torus_weight_iSupIndep
 #print axioms PeriodsTranscendenceAndOrbits.torus_poly_degree_truncation
@@ -38,6 +48,9 @@ only on the standard Lean axioms (`propext`, `Classical.choice`, and `Quot.sound
 #print axioms PeriodsTranscendenceAndOrbits.pure_weight_exact_volDim
 #print axioms PeriodsTranscendenceAndOrbits.odd_zeta_exact_volDim
 #print axioms PeriodsTranscendenceAndOrbits.inv_pi_not_ordinary_period
+#print axioms PeriodsTranscendenceAndOrbits.mzv_path_matrix_det
+#print axioms PeriodsTranscendenceAndOrbits.mzv_normalized_upper_tri_weight_closed
+#print axioms PeriodsTranscendenceAndOrbits.mzv_weight_filtration_degree_bound
 
 -- Stage 4: Uniform Period Decision & Effective Diophantine Measure
 #print axioms PeriodsTranscendenceAndOrbits.effective_diophantine_zero_test
@@ -45,7 +58,7 @@ only on the standard Lean axioms (`propext`, `Classical.choice`, and `Quot.sound
 #print axioms PeriodsTranscendenceAndOrbits.period_ideal_exact_recovery
 #print axioms PeriodsTranscendenceAndOrbits.distinct_periods_effective_gap
 
--- Stage 5: Effective Mordell–Lang & Polynomial-Time Fixed-Order Skolem
+-- Stage 5: Effective Mordell–Lang, Fixed-Order Skolem, Vandermonde, & Nilpotent Layer Algebra
 #print axioms PeriodsTranscendenceAndOrbits.vandermonde_exp_cancellation
 #print axioms PeriodsTranscendenceAndOrbits.vandermonde_torsion_class_cancellation
 #print axioms PeriodsTranscendenceAndOrbits.skolem_univariate_coset_dichotomy
@@ -53,3 +66,11 @@ only on the standard Lean axioms (`propext`, `Classical.choice`, and `Quot.sound
 #print axioms PeriodsTranscendenceAndOrbits.skolem_complete_zero_set_decomposition
 #print axioms PeriodsTranscendenceAndOrbits.skolem_zero_existence_iff
 #print axioms PeriodsTranscendenceAndOrbits.skolem_simple_roots_bounded_isolated
+#print axioms PeriodsTranscendenceAndOrbits.vandermonde_finite_cancellation
+#print axioms PeriodsTranscendenceAndOrbits.nilpotentE12_sq
+#print axioms PeriodsTranscendenceAndOrbits.nilpotent_unipotent_mul
+#print axioms PeriodsTranscendenceAndOrbits.nilpotentBlock_mul
+#print axioms PeriodsTranscendenceAndOrbits.nilpotentBlock_commute
+#print axioms PeriodsTranscendenceAndOrbits.nilpotentBlock_pow
+#print axioms PeriodsTranscendenceAndOrbits.nilpotent_layer_affine_eval
+#print axioms PeriodsTranscendenceAndOrbits.nilpotent_layer_hyperplane_incidence

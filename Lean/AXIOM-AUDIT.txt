@@ -1,3 +1,20 @@
+'PeriodsTranscendenceAndOrbits.derivation_zpow_exp_rule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.expDiffEval_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.derivation_kernel_constant_dim_le' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PeriodsTranscendenceAndOrbits.derivation_kernel_constant_dim_lt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PeriodsTranscendenceAndOrbits.minimal_counterexample_trdeg_arithmetic' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PeriodsTranscendenceAndOrbits.RelativeSchanuelModel.relative_schanuel_of_indep' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PeriodsTranscendenceAndOrbits.RelativeSchanuelModel.relative_schanuel' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'PeriodsTranscendenceAndOrbits.relative_schanuel_tuple_indep' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PeriodsTranscendenceAndOrbits.exp_of_periods_indep' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PeriodsTranscendenceAndOrbits.relative_schanuel_one_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -26,6 +43,13 @@
 'PeriodsTranscendenceAndOrbits.gamma_product_period_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PeriodsTranscendenceAndOrbits.concrete_gamma_degrees' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PeriodsTranscendenceAndOrbits.gamma_third_cube_div_pi' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.gamma_quarter_sq_div_sqrt_pi_profile' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PeriodsTranscendenceAndOrbits.gamma_quarter_sq_div_sqrt_pi' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.gamma_third_cube_div_pi_mod12_profile' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'PeriodsTranscendenceAndOrbits.torus_weight_sum_zero_implies_each_zero' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -37,6 +61,13 @@
 'PeriodsTranscendenceAndOrbits.pure_weight_exact_volDim' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PeriodsTranscendenceAndOrbits.odd_zeta_exact_volDim' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PeriodsTranscendenceAndOrbits.inv_pi_not_ordinary_period' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.mzv_path_matrix_det' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.mzv_normalized_upper_tri_weight_closed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PeriodsTranscendenceAndOrbits.mzv_weight_filtration_degree_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 'PeriodsTranscendenceAndOrbits.effective_diophantine_zero_test' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -62,5 +93,17 @@
  Quot.sound]
 'PeriodsTranscendenceAndOrbits.skolem_zero_existence_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 'PeriodsTranscendenceAndOrbits.skolem_simple_roots_bounded_isolated' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PeriodsTranscendenceAndOrbits.vandermonde_finite_cancellation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'PeriodsTranscendenceAndOrbits.nilpotentE12_sq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.nilpotent_unipotent_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.nilpotentBlock_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.nilpotentBlock_commute' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.nilpotentBlock_pow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.nilpotent_layer_affine_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PeriodsTranscendenceAndOrbits.nilpotent_layer_hyperplane_incidence' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
