@@ -1,0 +1,5 @@
+duplication matrix rank = 2; columns 1 + 2 = 3
+positive-power matrix rank = 5 for exponents 1,2,4,5,7
+reciprocal-prime wedge rank = 10/10 through 31
+half wedge = 0
+p=31 ramification support = 2,3,5,31; product = 930

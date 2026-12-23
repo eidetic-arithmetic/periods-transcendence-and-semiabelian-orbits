@@ -56,6 +56,10 @@ pdflatex -interaction=nonstopmode -halt-on-error Periods-Transcendence-and-Semia
 pdflatex -interaction=nonstopmode -halt-on-error Periods-Transcendence-and-Semiabelian-Orbits.tex
 ```
 
+## Research drafts: Dirichlet values and polylogarithms
+
+[Dirichlet conductors and polylogarithm independence](research-drafts/dirichlet-and-polylogarithm-independence/) collects three original 13 December 2026 proof manuscripts and their Gamma-value dependency. They treat primitive noncritical Dirichlet values at competing cyclotomic levels, effective polylogarithm tail classifications, and rational wedge tests and ramification obstructions at arbitrary Lyndon depth. The collection depends on the stated orbit and comparison inputs (O), (Z) and classical mixed Tate results; no complete Lean proof or external review is claimed. The existing five-theorem paper remains unchanged.
+
 ## License
 
 The Lean formalization and code are distributed under the [MIT License](LICENSE). The manuscript (PDF and LaTeX source) is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
